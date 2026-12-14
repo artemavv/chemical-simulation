@@ -85,10 +85,17 @@ export function createScene(container, { halfExtents }) {
       return raycaster;
     },
 
-    /** Plane through `point` facing the camera. */
-    cameraFacingPlane(point) {
-      const normal = camera.getWorldDirection(new THREE.Vector3()).negate();
-      return new THREE.Plane().setFromNormalAndCoplanarPoint(normal, point);
+    /**
+     * Point where the mouse ray hits the horizontal (XZ) plane at height y, or null when the
+     * ray misses it or grazes it so flatly that the hit point would jump far away.
+     */
+    pointOnHorizontalPlane(clientX, clientY, y = 0) {
+      const { ray } = this.rayFromClient(clientX, clientY);
+      if (Math.abs(ray.direction.y) < 0.03) return null;
+      const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y);
+      const hit = ray.intersectPlane(plane, new THREE.Vector3());
+      if (hit) hit.y = y; // exact height, no rounding noise
+      return hit;
     },
   };
 }
@@ -111,11 +118,11 @@ function createChamber([hx, hy, hz]) {
   );
   group.add(walls);
 
-  // Floor grid with 1 Å spacing.
+  // Work-plane grid (1 Å spacing) at y = 0: atoms are placed and dragged in this XZ plane.
   const size = hx * 2;
   const grid = new THREE.GridHelper(size, size, 0x4d6aa8, 0x2a3a60);
   grid.scale.z = hz / hx;
-  grid.position.y = -hy;
+  grid.position.y = 0;
   grid.material.transparent = true;
   grid.material.opacity = 0.5;
   group.add(grid);

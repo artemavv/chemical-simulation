@@ -31,22 +31,25 @@ export class ChamberModel extends Emitter {
   getAtom(id) { return this.#atoms.get(id) ?? null; }
   isFull() { return this.#atoms.size >= this.maxAtoms; }
 
-  /** Adds an atom; returns it, or null if the chamber is full. */
-  addAtom(symbol, position) {
+  /**
+   * Adds an atom; returns it, or null if the chamber is full.
+   * With { lockY: true } overlaps are resolved by moving only in the XZ plane (y is kept).
+   */
+  addAtom(symbol, position, { lockY = false } = {}) {
     if (this.isFull()) return null;
     const atom = { id: this.#nextId++, symbol, position: [0, 0, 0] };
-    atom.position = this.#resolve(atom, position);
+    atom.position = this.#resolve(atom, position, lockY);
     this.#atoms.set(atom.id, atom);
     this.emit('atom-added', atom);
     this.emit('changed');
     return atom;
   }
 
-  /** Moves an atom, keeping it inside the chamber and apart from other atoms. */
-  moveAtom(id, position) {
+  /** Moves an atom, keeping it inside the chamber and apart from other atoms (see addAtom for lockY). */
+  moveAtom(id, position, { lockY = false } = {}) {
     const atom = this.#atoms.get(id);
     if (!atom) return;
-    atom.position = this.#resolve(atom, position);
+    atom.position = this.#resolve(atom, position, lockY);
     this.emit('atom-moved', atom);
     this.emit('changed');
   }
@@ -74,23 +77,21 @@ export class ChamberModel extends Emitter {
     this.emit('selection-changed', next);
   }
 
-  /** Free position near the chamber center for an atom of this element (click-to-add). */
-  findFreeSpot(symbol) {
+  /** Free position in the horizontal plane at height y, nearest the chamber center (click-to-add). */
+  findFreeSpot(symbol, y = 0) {
     const r = radiusAngstrom(symbol);
     const step = 1.6;
     const candidates = [];
     for (let x = -4; x <= 4; x++)
-      for (let y = -2; y <= 2; y++)
-        for (let z = -2; z <= 2; z++)
-          candidates.push([x * step, y * step, z * step]);
-    // Prefer positions near the center, then in the horizontal mid-plane.
-    candidates.sort((a, b) => (norm(a) + Math.abs(a[1]) * 0.5) - (norm(b) + Math.abs(b[1]) * 0.5));
+      for (let z = -3; z <= 3; z++)
+        candidates.push([x * step, y, z * step]);
+    candidates.sort((a, b) => norm(a) - norm(b));
     const probe = { id: -1, symbol };
     for (const c of candidates) {
       const clamped = this.#clamp(c, r);
       if (this.#isFree(probe, clamped)) return clamped;
     }
-    return [0, 0, 0];
+    return [0, y, 0];
   }
 
   /** Minimum allowed center distance between two atoms: sum of covalent radii. */
@@ -110,8 +111,11 @@ export class ChamberModel extends Emitter {
     return true;
   }
 
-  /** Clamp into the chamber and push out of overlaps with other atoms. */
-  #resolve(atom, position) {
+  /**
+   * Clamp into the chamber and push out of overlaps with other atoms.
+   * lockY: push only horizontally, to the XZ distance that gives the minimum 3D separation.
+   */
+  #resolve(atom, position, lockY = false) {
     const margin = radiusAngstrom(atom.symbol);
     let p = this.#clamp(position.slice(), margin);
     for (let iter = 0; iter < 12; iter++) {
@@ -121,8 +125,17 @@ export class ChamberModel extends Emitter {
         const min = ChamberModel.minDistance(atom.symbol, other.symbol);
         const d = dist(p, other.position);
         if (d >= min - 1e-6) continue;
-        const dir = d > 1e-6 ? sub(p, other.position).map(v => v / d) : [1, 0, 0];
-        p = other.position.map((v, i) => v + dir[i] * min);
+        const delta = sub(p, other.position);
+        if (lockY) {
+          const dy = delta[1];
+          const h = Math.sqrt(Math.max(min * min - dy * dy, 0));
+          const dxz = Math.hypot(delta[0], delta[2]);
+          const [ux, uz] = dxz > 1e-6 ? [delta[0] / dxz, delta[2] / dxz] : [1, 0];
+          p = [other.position[0] + ux * h, p[1], other.position[2] + uz * h];
+        } else {
+          const dir = d > 1e-6 ? delta.map(v => v / d) : [1, 0, 0];
+          p = other.position.map((v, i) => v + dir[i] * min);
+        }
         moved = true;
       }
       p = this.#clamp(p, margin);

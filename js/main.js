@@ -1,8 +1,10 @@
 import { ChamberModel } from './core/model.js';
+import { DisplaySettings } from './core/display.js';
 import { getDemo } from './demos/registry.js';
 import './demos/sigmaPi.js';
 import { createScene } from './render/scene.js';
 import { AtomViews } from './render/atomViews.js';
+import { OrbitalClouds, createAxisGizmo } from './render/orbitalClouds.js';
 import { setupPalette } from './ui/palette.js';
 import { setupInteraction } from './ui/interaction.js';
 import { setupPanel } from './ui/panel.js';
@@ -12,7 +14,10 @@ const viewportEl = document.getElementById('viewport');
 
 const model = new ChamberModel({ halfExtents: demo.halfExtents, maxAtoms: demo.maxAtoms });
 const sceneCtx = createScene(viewportEl, { halfExtents: demo.halfExtents });
-const atomViews = new AtomViews(sceneCtx, model);
+const settings = new DisplaySettings();
+const atomViews = new AtomViews(sceneCtx, model, settings);
+const orbitalClouds = new OrbitalClouds(sceneCtx, model, settings);
+sceneCtx.scene.add(createAxisGizmo(demo.halfExtents));
 
 const toastEl = document.getElementById('toast');
 let toastTimer;
@@ -24,8 +29,8 @@ function notify(message) {
 }
 
 setupPalette({ listEl: document.getElementById('palette-list'), viewportEl, sceneCtx, model, demo, notify });
-setupInteraction({ sceneCtx, model, atomViews });
-setupPanel({ root: document.getElementById('panel'), model, atomViews, sceneCtx, demo });
+setupInteraction({ sceneCtx, model, atomViews, notify });
+setupPanel({ root: document.getElementById('panel'), model, settings, sceneCtx, demo });
 
 // Handy for debugging from the browser console.
-window.electronBonds = { model, sceneCtx, atomViews };
+window.electronBonds = { model, settings, sceneCtx, atomViews, orbitalClouds };

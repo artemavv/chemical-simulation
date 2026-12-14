@@ -65,6 +65,25 @@ test('selection follows removal and clear', () => {
   assert.equal(m.selectedId, null);
 });
 
+test('lockY resolves overlaps horizontally and never changes y', () => {
+  const m = new ChamberModel();
+  const below = m.addAtom('C', [0, -0.5, 0]);
+  const a = m.addAtom('O', [0.2, 0, 0.1], { lockY: true });
+  assert.equal(a.position[1], 0);
+  assert.ok(dist(a.position, below.position) >= ChamberModel.minDistance('O', 'C') - 1e-6);
+  const b = m.addAtom('N', [0, 0, 0], { lockY: true });
+  m.moveAtom(b.id, [0.2, 0, 0.1], { lockY: true }); // straight onto atom a
+  assert.equal(b.position[1], 0);
+  for (const other of [below, a])
+    assert.ok(dist(b.position, other.position) >= ChamberModel.minDistance('N', other.symbol) - 1e-6);
+});
+
+test('findFreeSpot stays in the horizontal plane', () => {
+  const m = new ChamberModel();
+  for (let i = 0; i < 6; i++) assert.equal(m.addAtom('C', m.findFreeSpot('C')).position[1], 0);
+  assert.equal(m.findFreeSpot('H', 1.5)[1], 1.5);
+});
+
 test('findFreeSpot returns non-overlapping positions for many atoms', () => {
   const m = new ChamberModel({ maxAtoms: 12 });
   for (let i = 0; i < 12; i++) m.addAtom(i % 2 ? 'H' : 'C', m.findFreeSpot(i % 2 ? 'H' : 'C'));

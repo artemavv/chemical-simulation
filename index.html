@@ -53,11 +53,34 @@
       <section id="atom-card" class="atom-card" hidden></section>
 
       <section>
+        <h2>Orbitals</h2>
+        <label class="switch"><input type="checkbox" data-setting="showOrbitals"> Show electron clouds</label>
+        <div class="settings-group" data-requires="showOrbitals">
+          <div class="check-row">
+            <label><input type="checkbox" data-setting="showS"> s</label>
+            <label><input type="checkbox" data-setting="showP"> p</label>
+            <label title="Electrons of inner (filled) shells"><input type="checkbox" data-setting="showCore"> inner shell</label>
+            <label title="Unoccupied orbitals, drawn faintly"><input type="checkbox" data-setting="showEmpty"> empty</label>
+          </div>
+          <fieldset class="radio-group inline">
+            <legend class="small muted">Color by</legend>
+            <label><input type="radio" data-setting="colorMode" name="colorMode" value="type"> orbital type</label>
+            <label title="Sign of the wavefunction ψ"><input type="radio" data-setting="colorMode" name="colorMode" value="phase"> phase (±)</label>
+          </fieldset>
+          <div id="orbital-legend" class="orbital-legend small"></div>
+          <label class="slider"><span class="small muted">Cloud density</span>
+            <input type="range" data-setting="density" min="1000" max="10000" step="500"></label>
+          <label class="slider"><span class="small muted">Brightness</span>
+            <input type="range" data-setting="brightness" min="0.3" max="2.5" step="0.05"></label>
+        </div>
+      </section>
+
+      <section>
         <h2>Display</h2>
         <fieldset class="radio-group">
           <legend class="small muted">Atom size</legend>
-          <label><input type="radio" name="size-mode" value="covalent"> Covalent radius</label>
-          <label><input type="radio" name="size-mode" value="nucleus"> Nucleus only</label>
+          <label><input type="radio" data-setting="sizeMode" name="sizeMode" value="nucleus"> Nucleus only</label>
+          <label><input type="radio" data-setting="sizeMode" name="sizeMode" value="covalent"> Covalent radius</label>
         </fieldset>
         <button type="button" id="btn-view" class="btn btn-small">Reset view</button>
       </section>
@@ -65,7 +88,7 @@
       <section class="help small muted">
         <h2>Controls</h2>
         <ul>
-          <li><b>Drag atom</b> — move it</li>
+          <li><b>Drag atom</b> — move it across the grid (XZ plane)</li>
           <li><b>Drag empty space</b> — rotate view</li>
           <li><b>Right-drag</b> — pan · <b>Wheel</b> — zoom</li>
           <li><b>Del</b> — remove selected · <b>Esc</b> — deselect</li>

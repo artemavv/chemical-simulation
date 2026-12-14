@@ -1,7 +1,9 @@
 import { getElement, ELEMENTS } from '../data/elements.js';
+import { atomicOrbitals } from '../chem/orbitals.js';
+import { ORBITAL_COLORS } from '../render/orbitalClouds.js';
 
 /** Right-hand control panel: actions, display options, chamber summary, atom info card. */
-export function setupPanel({ root, model, atomViews, sceneCtx, demo }) {
+export function setupPanel({ root, model, settings, sceneCtx, demo }) {
   const $ = sel => root.querySelector(sel);
 
   document.getElementById('demo-title').textContent = demo.title;
@@ -11,10 +13,9 @@ export function setupPanel({ root, model, atomViews, sceneCtx, demo }) {
   $('#btn-reset').addEventListener('click', () => model.clear());
   $('#btn-view').addEventListener('click', () => sceneCtx.resetView());
 
-  for (const input of root.querySelectorAll('input[name="size-mode"]')) {
-    input.checked = input.value === atomViews.sizeMode;
-    input.addEventListener('change', () => input.checked && atomViews.setSizeMode(input.value));
-  }
+  bindSettings(root, settings);
+  renderLegend($('#orbital-legend'), settings);
+  settings.on('changed', ({ key }) => key === 'colorMode' && renderLegend($('#orbital-legend'), settings));
 
   const summaryEl = $('#chamber-summary');
   const cardEl = $('#atom-card');
@@ -63,6 +64,7 @@ export function setupPanel({ root, model, atomViews, sceneCtx, demo }) {
         <dt>Electronegativity</dt><dd>${el.electronegativity ?? '—'}</dd>
         <dt>Covalent radius</dt><dd>${el.covalentRadius} pm</dd>
       </dl>
+      ${orbitalDiagram(atom.symbol)}
       <p class="card-note">${note}</p>
       <button type="button" class="btn btn-small" id="btn-delete">Remove atom</button>`;
     cardEl.querySelector('#btn-delete').addEventListener('click', () => model.removeAtom(atom.id));
@@ -73,6 +75,62 @@ export function setupPanel({ root, model, atomViews, sceneCtx, demo }) {
   model.on('atom-removed', renderCard);
   renderSummary();
   renderCard();
+}
+
+/**
+ * Two-way binding between form controls and display settings.
+ * Controls carry data-setting="key"; radios use their value, checkboxes their checked state,
+ * ranges a number. Elements with data-requires="key" are disabled while that setting is false.
+ */
+function bindSettings(root, settings) {
+  const controls = [...root.querySelectorAll('[data-setting]')];
+  const sync = () => {
+    for (const el of controls) {
+      const value = settings.get(el.dataset.setting);
+      if (el.type === 'checkbox') el.checked = value;
+      else if (el.type === 'radio') el.checked = el.value === value;
+      else el.value = value;
+    }
+    for (const el of root.querySelectorAll('[data-requires]')) {
+      el.classList.toggle('disabled', !settings.get(el.dataset.requires));
+      for (const input of el.querySelectorAll('input')) input.disabled = !settings.get(el.dataset.requires);
+    }
+  };
+  for (const el of controls) {
+    const key = el.dataset.setting;
+    el.addEventListener(el.type === 'range' ? 'input' : 'change', () => {
+      if (el.type === 'checkbox') settings.set(key, el.checked);
+      else if (el.type === 'radio') { if (el.checked) settings.set(key, el.value); }
+      else settings.set(key, Number(el.value));
+    });
+  }
+  settings.on('changed', sync);
+  sync();
+}
+
+function renderLegend(el, settings) {
+  const items = settings.get('colorMode') === 'phase'
+    ? [[ORBITAL_COLORS.phasePositive, 'ψ > 0'], [ORBITAL_COLORS.phaseNegative, 'ψ < 0']]
+    : [[ORBITAL_COLORS.s, 's'], [ORBITAL_COLORS.px, 'pₓ'], [ORBITAL_COLORS.py, 'pᵧ'], [ORBITAL_COLORS.pz, 'p<sub>z</sub>'], [ORBITAL_COLORS.core, 'inner shell']];
+  el.innerHTML = items.map(([c, label]) => `<span><i style="background:${c}"></i>${label}</span>`).join('');
+}
+
+/** Orbital box diagram of the valence shell: one box per orbital, arrows for electrons. */
+function orbitalDiagram(symbol) {
+  const valence = atomicOrbitals(symbol).filter(o => o.shell === 'valence');
+  const groups = [];
+  for (const o of valence) {
+    const name = `${o.n}${o.kind}`;
+    const g = groups.at(-1);
+    if (g && g.name === name) g.orbitals.push(o); else groups.push({ name, orbitals: [o] });
+  }
+  const arrows = ['', '↑', '↑↓'];
+  const html = groups.map(g => `
+    <div class="orb-group">
+      <div class="orb-boxes">${g.orbitals.map(o => `<span class="orb-box" title="${o.label}: ${o.electrons} e⁻">${arrows[o.electrons]}</span>`).join('')}</div>
+      <div class="orb-name">${g.name}</div>
+    </div>`).join('');
+  return `<div class="orb-diagram" aria-label="Valence orbital diagram">${html}</div>`;
 }
 
 function subscript(n) {

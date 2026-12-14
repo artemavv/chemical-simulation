@@ -5,7 +5,7 @@ import { getElement, radiusAngstrom } from '../data/elements.js';
 /** Sphere scale relative to the covalent radius, per display mode. */
 export const SIZE_MODES = {
   covalent: 1.0,
-  nucleus: 0.35,
+  nucleus: 0.2,
 };
 
 const HOVER_EMISSIVE = new THREE.Color(0x15213a);
@@ -18,10 +18,10 @@ export class AtomViews {
   #sphere = new THREE.SphereGeometry(1, 40, 28);
   #haloGeometry = new THREE.SphereGeometry(1, 32, 20);
   #hoverId = null;
-  #sizeMode = 'covalent';
 
-  constructor(sceneCtx, model) {
+  constructor(sceneCtx, model, settings) {
     this.model = model;
+    this.settings = settings;
     this.group = new THREE.Group();
     this.group.name = 'atoms';
     sceneCtx.scene.add(this.group);
@@ -32,17 +32,12 @@ export class AtomViews {
     model.on('atom-removed', atom => this.#remove(atom.id));
     model.on('cleared', () => { for (const id of [...this.#views.keys()]) this.#remove(id); });
     model.on('selection-changed', () => this.#refreshHighlight());
+    settings.on('changed', ({ key }) => {
+      if (key === 'sizeMode') for (const atom of model.atoms) this.#sync(atom);
+    });
   }
 
   get meshes() { return [...this.#views.values()].map(v => v.mesh); }
-
-  get sizeMode() { return this.#sizeMode; }
-
-  setSizeMode(mode) {
-    if (!(mode in SIZE_MODES)) throw new Error(`Unknown size mode: ${mode}`);
-    this.#sizeMode = mode;
-    for (const atom of this.model.atoms) this.#sync(atom);
-  }
 
   setHover(id) {
     if (id === this.#hoverId) return;
@@ -51,7 +46,7 @@ export class AtomViews {
   }
 
   #radius(symbol) {
-    return radiusAngstrom(symbol) * SIZE_MODES[this.#sizeMode];
+    return radiusAngstrom(symbol) * SIZE_MODES[this.settings.get('sizeMode')];
   }
 
   #add(atom) {

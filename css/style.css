@@ -125,3 +125,26 @@ h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color
 
 .help ul { margin: 0; padding-left: 1.1rem; }
 .help li { margin-bottom: 0.2rem; }
+
+/* ---------- orbitals ---------- */
+.switch { display: flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; cursor: pointer; margin-bottom: 0.6rem; }
+.settings-group { display: flex; flex-direction: column; gap: 0.6rem; padding-left: 0.2rem; transition: opacity 0.15s; }
+.settings-group.disabled { opacity: 0.4; pointer-events: none; }
+.check-row { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; font-size: 0.88rem; }
+.check-row label { cursor: pointer; white-space: nowrap; }
+.radio-group.inline { flex-direction: row; flex-wrap: wrap; gap: 0.2rem 0.9rem; margin: 0; }
+.radio-group.inline legend { width: 100%; }
+.slider { display: flex; flex-direction: column; gap: 0.15rem; }
+.slider input { width: 100%; accent-color: var(--accent); }
+.orbital-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; color: var(--muted); }
+.orbital-legend i { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 50%; margin-right: 0.35rem; vertical-align: -0.05rem; box-shadow: 0 0 6px currentColor; }
+
+.orb-diagram { display: flex; gap: 0.9rem; margin-top: 0.7rem; }
+.orb-group { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; }
+.orb-boxes { display: flex; }
+.orb-box {
+  display: grid; place-items: center; width: 1.7rem; height: 1.7rem;
+  border: 1px solid var(--muted); margin-left: -1px; font-size: 0.95rem; letter-spacing: -0.1em;
+}
+.orb-name { font-size: 0.75rem; color: var(--muted); }
+.axis-label { font-size: 0.75rem; font-weight: 700; font-style: italic; text-shadow: 0 1px 2px #000; pointer-events: none; }

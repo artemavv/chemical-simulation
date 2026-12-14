@@ -44,13 +44,16 @@ tests/                     – node --test unit tests
 
 Units: 1 scene unit = 1 Å.
 
+Placement rule: the mouse only places/drags atoms in the horizontal XZ plane (`ChamberModel` option
+`lockY`, overlaps resolved horizontally). Physics in later milestones may move atoms in 3D.
+
 ## Milestones
 
 | # | Milestone | Deliverable | Status |
 |---|---|---|---|
 | M0 | Skeleton | Chamber, camera orbit, layout, empty panel | ✅ |
-| M1 | Atoms | Palette, drag-n-drop, drag in 3D, delete, reset, atom info card, size modes | ✅ |
-| M2 | Orbitals | Static clouds per element (s, p), per-orbital toggles, density slider | |
+| M1 | Atoms | Palette, drag-n-drop, dragging restricted to the XZ plane (y = 0 grid), delete, reset, atom info card, size modes | ✅ |
+| M2 | Orbitals | Static clouds per element (s, p), per-orbital toggles, density slider | ✅ |
 | M3 | Bonding engine | `bonding.js` + `geometry.js` with unit tests for all presets; suitability feedback | |
 | M4 | Start sequence | Staged animation: approach → hybridization morph → σ overlap → π overlap; info panel | |
 | M5 | Dynamics | Force field, temperature slider, twist test (C–C rotates, C=C resists) | |
@@ -61,9 +64,12 @@ M4 completes the stage-1 goal ("choose atoms, place them, click Start, see what 
 
 ## Key mechanisms
 
-- **Orbital clouds**: ~2–4k points per orbital sampled from |ψ|² (hydrogen-like radial part with
-  Slater effective charge, real spherical harmonics), rendered as soft additive point sprites,
-  optional phase coloring of ± lobes.
+- **Orbital clouds**: points sampled exactly from |ψ|² (hydrogen-like radial part with
+  Slater effective charge, real spherical harmonics; rejection sampling that also handles sp/sp²/sp³
+  hybrids). Only the densest 85% of the probability is drawn (textbook "boundary surface" idea) and
+  each point's brightness follows |ψ|², so lobe shapes read clearly. Point count ∝ occupancy;
+  empty orbitals are faint ghosts. Colors: s cyan, pₓ/pᵧ/p_z red/green/blue (matches the axis
+  gizmo), inner shell grey; optional phase coloring (ψ > 0 blue, ψ < 0 orange).
 - **Overlap coloring**: for each point of orbital A evaluate the density of its bond-partner
   orbital B; where both exceed a threshold, recolor (σ yellow, π magenta). Recomputed ~10 Hz.
 - **Bond perception on Start**: greedy pairing by distance within valence limits, then raise

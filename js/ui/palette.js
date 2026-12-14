@@ -4,11 +4,9 @@ const MIME = 'application/x-element';
 
 /**
  * Element palette. Atoms are added by dragging a tile into the 3D view
- * (dropped on the camera-facing plane through the chamber center) or by clicking a tile.
+ * (dropped onto the horizontal y = 0 work plane) or by clicking a tile.
  */
 export function setupPalette({ listEl, viewportEl, sceneCtx, model, demo, notify }) {
-  const { THREE } = sceneCtx;
-
   for (const symbol of demo.elements) {
     const el = getElement(symbol);
     const tile = document.createElement('button');
@@ -48,13 +46,12 @@ export function setupPalette({ listEl, viewportEl, sceneCtx, model, demo, notify
     viewportEl.classList.remove('drop-ready', 'drop-over');
     if (!symbol) return;
     e.preventDefault();
-    const plane = sceneCtx.cameraFacingPlane(new THREE.Vector3(0, 0, 0));
-    const hit = sceneCtx.rayFromClient(e.clientX, e.clientY).ray.intersectPlane(plane, new THREE.Vector3());
+    const hit = sceneCtx.pointOnHorizontalPlane(e.clientX, e.clientY, 0);
     add(symbol, hit ? hit.toArray() : model.findFreeSpot(symbol));
   });
 
   function add(symbol, position) {
-    const atom = model.addAtom(symbol, position);
+    const atom = model.addAtom(symbol, position, { lockY: true });
     if (!atom) {
       notify(`The chamber holds at most ${model.maxAtoms} atoms.`);
       return;

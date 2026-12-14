@@ -6,6 +6,8 @@ Each type of bond will have its own demo, allowing students to simulate differen
 ## Features shared by all demos
 
 - atoms that can be placed by the student into simulation chamber  (drag-n-drop)
+  - mouse placement and dragging of atoms is restricted to the horizontal XZ plane (y = 0 work-plane grid);
+    simulation (bond geometry, fields) may still move atoms in full 3D
 - atoms/molecules can be rotated by mouse in 3D space
 = each atom is depicted by a sphere of suitable diameter
 - electron orbitals are depicted as fuzzy clouds

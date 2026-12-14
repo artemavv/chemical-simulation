@@ -1,15 +1,15 @@
 /**
  * Mouse and keyboard interaction in the 3D view:
- *  - left-drag an atom: move it on the camera-facing plane through the atom
+ *  - left-drag an atom: move it in the horizontal (XZ) plane; its height y never changes
  *  - left-drag empty space: orbit the camera; right-drag: pan; wheel: zoom (OrbitControls)
  *  - click an atom: select it; click empty space: deselect
  *  - Delete / Backspace: remove the selected atom; Esc: deselect
  */
-export function setupInteraction({ sceneCtx, model, atomViews }) {
+export function setupInteraction({ sceneCtx, model, atomViews, notify }) {
   const { THREE, controls, container } = sceneCtx;
   const canvas = sceneCtx.renderer.domElement;
 
-  let drag = null;        // { id, plane, offset, pointerId }
+  let drag = null;        // { id, y, offset | null, pointerId }
   let pressOnEmpty = null; // { x, y } — to tell a click from an orbit drag
 
   function pickAtom(clientX, clientY) {
@@ -28,9 +28,12 @@ export function setupInteraction({ sceneCtx, model, atomViews }) {
     }
     const atom = model.getAtom(hit.id);
     const center = new THREE.Vector3().fromArray(atom.position);
-    const plane = sceneCtx.cameraFacingPlane(center);
-    const onPlane = sceneCtx.rayFromClient(e.clientX, e.clientY).ray.intersectPlane(plane, new THREE.Vector3()) ?? center.clone();
-    drag = { id: hit.id, plane, offset: center.sub(onPlane), pointerId: e.pointerId };
+    const y = atom.position[1];
+    const onPlane = sceneCtx.pointOnHorizontalPlane(e.clientX, e.clientY, y);
+    // offset null = camera is (almost) level with the plane: the atom stays put for this press,
+    // and the camera must not orbit either, since the press started on an atom.
+    drag = { id: hit.id, y, offset: onPlane ? center.sub(onPlane) : null, pointerId: e.pointerId };
+    if (!onPlane) notify('Tilt the view to look down at the grid, then drag the atom across it.');
     controls.enabled = false;
     canvas.setPointerCapture(e.pointerId);
     model.select(hit.id);
@@ -39,8 +42,9 @@ export function setupInteraction({ sceneCtx, model, atomViews }) {
 
   canvas.addEventListener('pointermove', e => {
     if (drag && e.pointerId === drag.pointerId) {
-      const p = sceneCtx.rayFromClient(e.clientX, e.clientY).ray.intersectPlane(drag.plane, new THREE.Vector3());
-      if (p) model.moveAtom(drag.id, p.add(drag.offset).toArray());
+      if (!drag.offset) return;
+      const p = sceneCtx.pointOnHorizontalPlane(e.clientX, e.clientY, drag.y);
+      if (p) model.moveAtom(drag.id, p.add(drag.offset).toArray(), { lockY: true });
       return;
     }
     if (e.buttons === 0) {
