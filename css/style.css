@@ -148,3 +148,28 @@ h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color
 }
 .orb-name { font-size: 0.75rem; color: var(--muted); }
 .axis-label { font-size: 0.75rem; font-weight: 700; font-style: italic; text-shadow: 0 1px 2px #000; pointer-events: none; }
+
+/* ---------- analysis ---------- */
+.select {
+  width: 100%; margin-bottom: 0.6rem; padding: 0.4rem 0.5rem; border-radius: 6px;
+  border: 1px solid var(--border); background: var(--bg-raised); color: var(--text); font: inherit; font-size: 0.85rem;
+}
+.analysis { padding: 0.8rem; border-radius: var(--radius); background: var(--bg-raised); border: 1px solid var(--border); }
+.molecule + .molecule { margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px solid var(--border); }
+.molecule-head { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+.molecule-formula { font-size: 1.15rem; font-weight: 700; }
+.bond-table { width: 100%; border-collapse: collapse; margin: 0.5rem 0; font-size: 0.82rem; }
+.bond-table td { padding: 0.15rem 0.3rem 0.15rem 0; white-space: nowrap; }
+.bond-table td:nth-child(n+3) { text-align: right; color: var(--muted); }
+.roles { margin: 0; padding-left: 1.1rem; color: var(--muted); }
+.issues { list-style: none; margin: 0.8rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.issue { display: flex; gap: 0.5rem; font-size: 0.82rem; line-height: 1.4; padding: 0.4rem 0.5rem; border-radius: 6px; }
+.issue.warning { background: rgba(250, 180, 50, 0.1); color: #fcd38d; }
+.issue.info { background: rgba(91, 140, 255, 0.1); color: #b9ccff; }
+.issue.error { background: rgba(255, 90, 90, 0.12); color: #ffb3b3; }
+.kv.role { margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid var(--border); }
+.bond-label {
+  font-size: 0.72rem; font-weight: 700; padding: 0 0.25rem; border-radius: 4px;
+  background: rgba(10, 15, 30, 0.7); pointer-events: none;
+}
+.atom-label.flagged { background: rgba(214, 130, 20, 0.9); }

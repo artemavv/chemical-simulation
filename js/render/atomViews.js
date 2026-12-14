@@ -39,6 +39,11 @@ export class AtomViews {
 
   get meshes() { return [...this.#views.values()].map(v => v.mesh); }
 
+  /** Marks atoms (by id) whose label should show a warning, e.g. atoms that could not bond. */
+  setFlagged(ids) {
+    for (const [id, view] of this.#views) view.label.element.classList.toggle('flagged', ids.has(id));
+  }
+
   setHover(id) {
     if (id === this.#hoverId) return;
     this.#hoverId = id;

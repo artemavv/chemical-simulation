@@ -1,16 +1,36 @@
-import { getElement, ELEMENTS } from '../data/elements.js';
+import { getElement } from '../data/elements.js';
 import { atomicOrbitals } from '../chem/orbitals.js';
 import { ORBITAL_COLORS } from '../render/orbitalClouds.js';
+import { BOND_COLORS } from '../render/bondPreview.js';
+import { hybridLabel, describeFormula } from '../chem/bonding.js';
 
 /** Right-hand control panel: actions, display options, chamber summary, atom info card. */
-export function setupPanel({ root, model, settings, sceneCtx, demo }) {
+export function setupPanel({ root, model, settings, session, sceneCtx, demo }) {
   const $ = sel => root.querySelector(sel);
 
   document.getElementById('demo-title').textContent = demo.title;
   $('#demo-description').textContent = demo.description;
 
-  $('#btn-start').addEventListener('click', () => { /* bond formation: milestone M4 */ });
+  const startBtn = $('#btn-start');
+  startBtn.addEventListener('click', () => session.run());
   $('#btn-reset').addEventListener('click', () => model.clear());
+
+  const presetSelect = $('#preset-select');
+  for (const p of demo.presets ?? []) presetSelect.add(new Option(`${p.name} · ${p.teaches}`, p.id));
+  presetSelect.addEventListener('change', () => {
+    const preset = demo.presets.find(p => p.id === presetSelect.value);
+    presetSelect.value = '';
+    if (!preset) return;
+    model.clear();
+    for (const a of preset.atoms) model.addAtom(a.symbol, a.position, { lockY: true });
+  });
+
+  const analysisEl = $('#analysis');
+  session.on('analysis', analysis => {
+    renderAnalysis(analysisEl, analysis, model);
+    renderCard();
+  });
+  model.on('changed', () => { startBtn.disabled = model.count === 0; });
   $('#btn-view').addEventListener('click', () => sceneCtx.resetView());
 
   bindSettings(root, settings);
@@ -26,12 +46,7 @@ export function setupPanel({ root, model, settings, sceneCtx, demo }) {
       summaryEl.innerHTML = '<p class="muted">The chamber is empty. Drag atoms from the palette on the left.</p>';
       return;
     }
-    const counts = {};
-    for (const a of atoms) counts[a.symbol] = (counts[a.symbol] ?? 0) + 1;
-    const formula = Object.keys(ELEMENTS)
-      .filter(s => counts[s])
-      .map(s => s + (counts[s] > 1 ? subscript(counts[s]) : ''))
-      .join(' ');
+    const { formula } = describeFormula(atoms.map(a => a.symbol));
     const valenceElectrons = atoms.reduce((n, a) => n + getElement(a.symbol).valenceElectrons, 0);
     summaryEl.innerHTML = `
       <dl class="kv">
@@ -65,6 +80,7 @@ export function setupPanel({ root, model, settings, sceneCtx, demo }) {
         <dt>Covalent radius</dt><dd>${el.covalentRadius} pm</dd>
       </dl>
       ${orbitalDiagram(atom.symbol)}
+      ${roleInMolecule(session.analysis?.atoms.get(atom.id))}
       <p class="card-note">${note}</p>
       <button type="button" class="btn btn-small" id="btn-delete">Remove atom</button>`;
     cardEl.querySelector('#btn-delete').addEventListener('click', () => model.removeAtom(atom.id));
@@ -75,6 +91,70 @@ export function setupPanel({ root, model, settings, sceneCtx, demo }) {
   model.on('atom-removed', renderCard);
   renderSummary();
   renderCard();
+}
+
+const BOND_SYMBOL = ['', '–', '=', '≡'];
+const SEVERITY_ICON = { info: 'ℹ', warning: '⚠', error: '✖' };
+const escapeHtml = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/** Results of Start: molecules with bonds and hybridization, then explanations of problems. */
+function renderAnalysis(el, analysis, model) {
+  if (!analysis) {
+    el.hidden = true;
+    el.innerHTML = '';
+    return;
+  }
+  el.hidden = false;
+  const sym = id => model.getAtom(id).symbol;
+  const sigmaPi = b => b.pi === 0 ? 'σ' : `σ + ${b.pi > 1 ? b.pi : ''}π`;
+  const molecules = analysis.molecules.filter(m => !m.isolated);
+
+  const moleculeHtml = molecules.map(m => {
+    // Group atoms by element + role, e.g. "C ×2 · sp² · 0 lone pairs".
+    const roles = new Map();
+    for (const id of m.atomIds) {
+      const a = analysis.atoms.get(id);
+      const key = `${a.symbol}|${a.hybridization}|${a.lonePairs}`;
+      roles.set(key, { a, count: (roles.get(key)?.count ?? 0) + 1 });
+    }
+    const roleRows = [...roles.values()].map(({ a, count }) =>
+      `<li><b>${a.symbol}</b>${count > 1 ? ` ×${count}` : ''} · ${a.hybridization === 'p' ? 'unhybridized (p)' : hybridLabel(a.hybridization)}` +
+      ` · ${a.lonePairs} lone pair${a.lonePairs === 1 ? '' : 's'}</li>`).join('');
+    const bondRows = m.bonds.map(b => `
+      <tr>
+        <td><b>${sym(b.a)}${BOND_SYMBOL[b.order]}${sym(b.b)}</b></td>
+        <td style="color:${b.pi ? BOND_COLORS.pi : BOND_COLORS.sigma}">${sigmaPi(b)}</td>
+        <td>${Math.round(b.length * 100)} pm</td>
+        <td>${b.energy ?? '—'}${b.energy ? ' kJ/mol' : ''}</td>
+      </tr>`).join('');
+    return `
+      <div class="molecule">
+        <div class="molecule-head"><span class="molecule-formula">${m.formula}</span>${m.name ? `<span class="muted">${m.name}</span>` : ''}</div>
+        <div class="small">${m.sigma} σ bond${m.sigma === 1 ? '' : 's'}, ${m.pi} π bond${m.pi === 1 ? '' : 's'}</div>
+        <table class="bond-table">${bondRows}</table>
+        <ul class="roles small">${roleRows}</ul>
+      </div>`;
+  }).join('');
+
+  const issuesHtml = analysis.issues.map(i =>
+    `<li class="issue ${i.severity}"><span>${SEVERITY_ICON[i.severity]}</span>${escapeHtml(i.message)}</li>`).join('');
+
+  el.innerHTML = `
+    <h2>Result</h2>
+    ${molecules.length ? moleculeHtml : '<p class="small">No bonds can form with these atoms.</p>'}
+    ${issuesHtml ? `<ul class="issues">${issuesHtml}</ul>` : ''}`;
+}
+
+/** Atom card section describing the atom's role after Start. */
+function roleInMolecule(info) {
+  if (!info || info.sigma === 0) return '';
+  return `
+    <dl class="kv role">
+      <dt>Hybridization</dt><dd>${info.hybridization === 'p' ? 'none (p)' : hybridLabel(info.hybridization)}</dd>
+      <dt>σ / π bonds</dt><dd>${info.sigma} / ${info.pi}</dd>
+      <dt>Lone pairs</dt><dd>${info.lonePairs}</dd>
+      ${info.unpaired ? `<dt>Unpaired e⁻</dt><dd>${info.unpaired}</dd>` : ''}
+    </dl>`;
 }
 
 /**
@@ -133,6 +213,3 @@ function orbitalDiagram(symbol) {
   return `<div class="orb-diagram" aria-label="Valence orbital diagram">${html}</div>`;
 }
 
-function subscript(n) {
-  return String(n).replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[d]);
-}

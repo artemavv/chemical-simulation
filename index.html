@@ -39,11 +39,16 @@
     <aside id="panel" class="panel">
       <section>
         <p id="demo-description" class="small"></p>
+        <select id="preset-select" class="select" aria-label="Load an example molecule">
+          <option value="">Load an example…</option>
+        </select>
         <div class="btn-row">
-          <button type="button" id="btn-start" class="btn btn-primary" disabled title="Bond formation is coming in the next milestone">Start</button>
+          <button type="button" id="btn-start" class="btn btn-primary" disabled>Start</button>
           <button type="button" id="btn-reset" class="btn">Reset</button>
         </div>
       </section>
+
+      <section id="analysis" class="analysis" hidden aria-live="polite"></section>
 
       <section>
         <h2>Chamber</h2>

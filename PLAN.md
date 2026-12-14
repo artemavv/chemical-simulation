@@ -54,7 +54,7 @@ Placement rule: the mouse only places/drags atoms in the horizontal XZ plane (`C
 | M0 | Skeleton | Chamber, camera orbit, layout, empty panel | ✅ |
 | M1 | Atoms | Palette, drag-n-drop, dragging restricted to the XZ plane (y = 0 grid), delete, reset, atom info card, size modes | ✅ |
 | M2 | Orbitals | Static clouds per element (s, p), per-orbital toggles, density slider | ✅ |
-| M3 | Bonding engine | `bonding.js` + `geometry.js` with unit tests for all presets; suitability feedback | |
+| M3 | Bonding engine | `bonding.js` + `geometry.js` with unit tests for all presets; suitability feedback; Start shows the analysis + dashed bond preview; examples menu | ✅ |
 | M4 | Start sequence | Staged animation: approach → hybridization morph → σ overlap → π overlap; info panel | |
 | M5 | Dynamics | Force field, temperature slider, twist test (C–C rotates, C=C resists) | |
 | M6 | External fields | Random field, placeable ± charges, uniform field, polarization, field arrows | |
@@ -72,9 +72,19 @@ M4 completes the stage-1 goal ("choose atoms, place them, click Start, see what 
   gizmo), inner shell grey; optional phase coloring (ψ > 0 blue, ψ < 0 orange).
 - **Overlap coloring**: for each point of orbital A evaluate the density of its bond-partner
   orbital B; where both exceed a threshold, recolor (σ yellow, π magenta). Recomputed ~10 Hz.
-- **Bond perception on Start**: greedy pairing by distance within valence limits, then raise
-  bond order while both atoms have spare valence; derive hybridization (sp/sp²/sp³) and σ/π count.
-  Unsuitable sets (noble gases, leftover unpaired electrons) produce an explanation.
+- **Bond perception on Start** (`chem/bonding.js`): atoms with valence ≥ 2 form a backbone
+  (capacity-limited minimum spanning tree by distance); H/F/Cl attach to the nearest backbone atom
+  with free valence, with a local search that moves them when that leaves fewer unpaired electrons;
+  remaining valence becomes π bonds (leaf-first matching, optimal on trees, max triple); leftover
+  terminals pair up. All subsets of the backbone tree are tried; the winner has the fewest unpaired
+  electrons → most bonds → shortest bonds relative to the placement. No bonds beyond 3.5 Å.
+  Terminal atoms use a pure p orbital for σ (textbook HCl, F₂, O₂, N₂ pictures); central atoms
+  hybridize by steric number. Noble gases, isolated atoms and radicals get explanations.
+  Known limitations: no rings, no formal charges/resonance (e.g. ozone, CO are shown as radicals).
+- **Target geometry** (`chem/geometry.js`): VSEPR-ideal angles (H₂O and NH₃ get 109.5°, not the real
+  104.5°/107°: the M5 force field can add lone-pair compression), tabulated bond lengths, staggered
+  single bonds, parallel π orbitals across multiple bonds. Also returns every atom's orbital frame
+  (σ domains, lone pairs, π directions), which M4 uses to build hybrid orbitals.
 - **Hybridization morph**: interpolate sample points from s/p clouds to sp^n clouds.
 - **Field response**: partial charges from electronegativity difference → force qE on atoms
   (dipole alignment, bond stretch); clouds shifted against the field to show polarization.
