@@ -1,0 +1,89 @@
+# Implementation plan — Electron Bonds demo tool
+
+## Decisions (agreed 2026-12-14)
+
+| Topic | Decision |
+|---|---|
+| Rendering | Three.js (r170), vendored in `vendor/`, ES modules + import map, no build step |
+| Scientific fidelity | Qualitative model: real hydrogen-like orbital shapes, VSEPR geometry, simple classical force field. No ab-initio / Hückel. |
+| UI language | English only in stage 1 (no i18n layer yet) |
+| Target devices | Desktop only (mouse + keyboard) |
+
+Run locally: `npm run serve` (or `python3 -m http.server 8000`) and open <http://localhost:8000>.
+ES modules do not load from `file://`, so a static server is required.
+Tests: `npm test` (Node's built-in test runner; covers the DOM-free `core/`, `chem/`, `sim/` modules).
+
+## Architecture
+
+```
+index.html                 – layout + import map
+css/style.css
+vendor/                    – three.module.js, OrbitControls, CSS2DRenderer
+js/main.js                 – bootstrap: model + scene + UI, loads a demo
+js/core/events.js          – tiny event emitter
+js/core/model.js           – chamber state: atoms, selection (DOM/Three-free)
+js/data/elements.js        – element data: radius, CPK color, EN, valence, configuration
+js/chem/orbitals.js        – (M2) wavefunctions, Monte-Carlo |ψ|² sampling, hybrids
+js/chem/bonding.js         – (M3) valence bookkeeping, bond perception, bond order, σ/π count
+js/chem/geometry.js        – (M3) VSEPR target angles, bond lengths
+js/sim/forcefield.js       – (M5) Morse bonds, angle springs, π torsion, Coulomb
+js/sim/integrator.js       – (M5) velocity-Verlet + Langevin thermostat
+js/sim/fields.js           – (M6) uniform / point-charge / random (Ornstein–Uhlenbeck) fields
+js/render/scene.js         – renderer, camera, orbit controls, chamber
+js/render/atomViews.js     – sphere meshes + labels synced with the model
+js/render/orbitalCloud.js  – (M2) point-sprite clouds, additive blending
+js/render/overlap.js       – (M4) overlap coloring: σ = yellow, π = magenta
+js/render/fieldViz.js      – (M6) field arrows / lines
+js/ui/palette.js           – element palette, drag-n-drop + click-to-add
+js/ui/interaction.js       – picking, dragging atoms, keyboard shortcuts
+js/ui/panel.js             – buttons, toggles, info card
+js/demos/registry.js       – demo registry (future: ionic, hydrogen, metallic, coordination)
+js/demos/sigmaPi.js        – stage-1 demo config: elements, presets, texts
+tests/                     – node --test unit tests
+```
+
+Units: 1 scene unit = 1 Å.
+
+## Milestones
+
+| # | Milestone | Deliverable | Status |
+|---|---|---|---|
+| M0 | Skeleton | Chamber, camera orbit, layout, empty panel | ✅ |
+| M1 | Atoms | Palette, drag-n-drop, drag in 3D, delete, reset, atom info card, size modes | ✅ |
+| M2 | Orbitals | Static clouds per element (s, p), per-orbital toggles, density slider | |
+| M3 | Bonding engine | `bonding.js` + `geometry.js` with unit tests for all presets; suitability feedback | |
+| M4 | Start sequence | Staged animation: approach → hybridization morph → σ overlap → π overlap; info panel | |
+| M5 | Dynamics | Force field, temperature slider, twist test (C–C rotates, C=C resists) | |
+| M6 | External fields | Random field, placeable ± charges, uniform field, polarization, field arrows | |
+| M7 | Polish | Presets menu, legend, tooltips, help overlay, performance pass | |
+
+M4 completes the stage-1 goal ("choose atoms, place them, click Start, see what happens").
+
+## Key mechanisms
+
+- **Orbital clouds**: ~2–4k points per orbital sampled from |ψ|² (hydrogen-like radial part with
+  Slater effective charge, real spherical harmonics), rendered as soft additive point sprites,
+  optional phase coloring of ± lobes.
+- **Overlap coloring**: for each point of orbital A evaluate the density of its bond-partner
+  orbital B; where both exceed a threshold, recolor (σ yellow, π magenta). Recomputed ~10 Hz.
+- **Bond perception on Start**: greedy pairing by distance within valence limits, then raise
+  bond order while both atoms have spare valence; derive hybridization (sp/sp²/sp³) and σ/π count.
+  Unsuitable sets (noble gases, leftover unpaired electrons) produce an explanation.
+- **Hybridization morph**: interpolate sample points from s/p clouds to sp^n clouds.
+- **Field response**: partial charges from electronegativity difference → force qE on atoms
+  (dipole alignment, bond stretch); clouds shifted against the field to show polarization.
+- **Twist test**: user rotates one half of a molecule about a bond: free for σ-only, restoring
+  torque and fading π overlap for double/triple bonds.
+
+## Answer to the "Questions" section of AGENTS.md
+
+| Control | Stage 1? | Reason |
+|---|---|---|
+| Temperature | yes (M5) | Cheap (Langevin thermostat); shows vibration and, via Morse potential, that weak bonds break before strong ones |
+| External field strength/direction | yes (M6) | Required by spec |
+| Twist about a bond | yes (M5) | Most direct demonstration of why π bonds prevent rotation |
+| Display toggles (σ/π/lone pairs/core, cloud density, atom size, partial charges, dipole) | yes | Essential for reading the picture |
+| Time scale / pause / single step | yes | Students need to freeze the moment of bond formation |
+| Ionization (±1 charge) | stage 2 | Meaningful with MO theory (O₂⁺, N₂⁺ bond orders) — natural next demo |
+| pH | no | Only meaningful in aqueous solution; belongs to acid/base or hydrogen-bond demos |
+| Pressure / concentration | no | Irrelevant for single-molecule bonding |

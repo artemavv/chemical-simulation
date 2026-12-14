@@ -1,0 +1,137 @@
+import { Emitter } from './events.js';
+import { radiusAngstrom } from '../data/elements.js';
+
+/**
+ * State of the simulation chamber. Free of DOM and Three.js so it can be unit-tested
+ * and later driven by the physics engine. Positions are [x, y, z] arrays in Å.
+ *
+ * Events: 'atom-added' (atom), 'atom-moved' (atom), 'atom-removed' (atom),
+ *         'cleared', 'selection-changed' (id | null), 'changed'
+ */
+export class ChamberModel extends Emitter {
+  #atoms = new Map();
+  #nextId = 1;
+  #selectedId = null;
+
+  /**
+   * @param {object} opts
+   * @param {[number, number, number]} opts.halfExtents  chamber half-size in Å
+   * @param {number} opts.maxAtoms
+   */
+  constructor({ halfExtents = [7, 5, 5], maxAtoms = 12 } = {}) {
+    super();
+    this.halfExtents = halfExtents;
+    this.maxAtoms = maxAtoms;
+  }
+
+  get atoms() { return [...this.#atoms.values()]; }
+  get count() { return this.#atoms.size; }
+  get selectedId() { return this.#selectedId; }
+  get selected() { return this.#atoms.get(this.#selectedId) ?? null; }
+  getAtom(id) { return this.#atoms.get(id) ?? null; }
+  isFull() { return this.#atoms.size >= this.maxAtoms; }
+
+  /** Adds an atom; returns it, or null if the chamber is full. */
+  addAtom(symbol, position) {
+    if (this.isFull()) return null;
+    const atom = { id: this.#nextId++, symbol, position: [0, 0, 0] };
+    atom.position = this.#resolve(atom, position);
+    this.#atoms.set(atom.id, atom);
+    this.emit('atom-added', atom);
+    this.emit('changed');
+    return atom;
+  }
+
+  /** Moves an atom, keeping it inside the chamber and apart from other atoms. */
+  moveAtom(id, position) {
+    const atom = this.#atoms.get(id);
+    if (!atom) return;
+    atom.position = this.#resolve(atom, position);
+    this.emit('atom-moved', atom);
+    this.emit('changed');
+  }
+
+  removeAtom(id) {
+    const atom = this.#atoms.get(id);
+    if (!atom) return;
+    if (this.#selectedId === id) this.select(null);
+    this.#atoms.delete(id);
+    this.emit('atom-removed', atom);
+    this.emit('changed');
+  }
+
+  clear() {
+    this.select(null);
+    this.#atoms.clear();
+    this.emit('cleared');
+    this.emit('changed');
+  }
+
+  select(id) {
+    const next = id != null && this.#atoms.has(id) ? id : null;
+    if (next === this.#selectedId) return;
+    this.#selectedId = next;
+    this.emit('selection-changed', next);
+  }
+
+  /** Free position near the chamber center for an atom of this element (click-to-add). */
+  findFreeSpot(symbol) {
+    const r = radiusAngstrom(symbol);
+    const step = 1.6;
+    const candidates = [];
+    for (let x = -4; x <= 4; x++)
+      for (let y = -2; y <= 2; y++)
+        for (let z = -2; z <= 2; z++)
+          candidates.push([x * step, y * step, z * step]);
+    // Prefer positions near the center, then in the horizontal mid-plane.
+    candidates.sort((a, b) => (norm(a) + Math.abs(a[1]) * 0.5) - (norm(b) + Math.abs(b[1]) * 0.5));
+    const probe = { id: -1, symbol };
+    for (const c of candidates) {
+      const clamped = this.#clamp(c, r);
+      if (this.#isFree(probe, clamped)) return clamped;
+    }
+    return [0, 0, 0];
+  }
+
+  /** Minimum allowed center distance between two atoms: sum of covalent radii. */
+  static minDistance(symbolA, symbolB) {
+    return radiusAngstrom(symbolA) + radiusAngstrom(symbolB);
+  }
+
+  #clamp(p, margin) {
+    return p.map((v, i) => Math.max(-this.halfExtents[i] + margin, Math.min(this.halfExtents[i] - margin, v)));
+  }
+
+  #isFree(atom, p) {
+    for (const other of this.#atoms.values()) {
+      if (other.id === atom.id) continue;
+      if (dist(p, other.position) < ChamberModel.minDistance(atom.symbol, other.symbol) - 1e-6) return false;
+    }
+    return true;
+  }
+
+  /** Clamp into the chamber and push out of overlaps with other atoms. */
+  #resolve(atom, position) {
+    const margin = radiusAngstrom(atom.symbol);
+    let p = this.#clamp(position.slice(), margin);
+    for (let iter = 0; iter < 12; iter++) {
+      let moved = false;
+      for (const other of this.#atoms.values()) {
+        if (other.id === atom.id) continue;
+        const min = ChamberModel.minDistance(atom.symbol, other.symbol);
+        const d = dist(p, other.position);
+        if (d >= min - 1e-6) continue;
+        const dir = d > 1e-6 ? sub(p, other.position).map(v => v / d) : [1, 0, 0];
+        p = other.position.map((v, i) => v + dir[i] * min);
+        moved = true;
+      }
+      p = this.#clamp(p, margin);
+      if (!moved) break;
+    }
+    return p;
+  }
+}
+
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const norm = a => Math.hypot(a[0], a[1], a[2]);
+const dist = (a, b) => norm(sub(a, b));

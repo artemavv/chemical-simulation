@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Electron Bonds — σ and π bonds</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚛</text></svg>">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js",
+        "three/addons/": "./vendor/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <h1>Electron Bonds</h1>
+    <span class="muted" id="demo-title"></span>
+  </header>
+
+  <main class="layout">
+    <aside class="palette" aria-label="Element palette">
+      <h2>Atoms</h2>
+      <p class="muted small">Drag into the chamber or click to add.</p>
+      <div id="palette-list" class="palette-list"></div>
+      <div class="legend small muted">
+        <span>Z</span><span>symbol</span><span>electronegativity</span>
+      </div>
+    </aside>
+
+    <section id="viewport" class="viewport" aria-label="Simulation chamber">
+      <div class="drop-hint">Drop the atom into the chamber</div>
+      <div id="toast" class="toast" role="status"></div>
+    </section>
+
+    <aside id="panel" class="panel">
+      <section>
+        <p id="demo-description" class="small"></p>
+        <div class="btn-row">
+          <button type="button" id="btn-start" class="btn btn-primary" disabled title="Bond formation is coming in the next milestone">Start</button>
+          <button type="button" id="btn-reset" class="btn">Reset</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Chamber</h2>
+        <div id="chamber-summary"></div>
+      </section>
+
+      <section id="atom-card" class="atom-card" hidden></section>
+
+      <section>
+        <h2>Display</h2>
+        <fieldset class="radio-group">
+          <legend class="small muted">Atom size</legend>
+          <label><input type="radio" name="size-mode" value="covalent"> Covalent radius</label>
+          <label><input type="radio" name="size-mode" value="nucleus"> Nucleus only</label>
+        </fieldset>
+        <button type="button" id="btn-view" class="btn btn-small">Reset view</button>
+      </section>
+
+      <section class="help small muted">
+        <h2>Controls</h2>
+        <ul>
+          <li><b>Drag atom</b> — move it</li>
+          <li><b>Drag empty space</b> — rotate view</li>
+          <li><b>Right-drag</b> — pan · <b>Wheel</b> — zoom</li>
+          <li><b>Del</b> — remove selected · <b>Esc</b> — deselect</li>
+        </ul>
+      </section>
+    </aside>
+  </main>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

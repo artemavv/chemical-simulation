@@ -1,0 +1,11 @@
+{
+  "name": "electron-bonds",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Interactive 3D demos of chemical bonds for university students",
+  "scripts": {
+    "serve": "python3 -m http.server 8000",
+    "test": "node --test tests/"
+  }
+}
