@@ -5,8 +5,9 @@ import { getDemo } from './demos/registry.js';
 import './demos/sigmaPi.js';
 import { createScene } from './render/scene.js';
 import { AtomViews } from './render/atomViews.js';
-import { OrbitalClouds, createAxisGizmo } from './render/orbitalClouds.js';
+import { OrbitalSurfaces, createAxisGizmo } from './render/orbitalSurfaces.js';
 import { BondPreview } from './render/bondPreview.js';
+import { BondingSequence } from './render/bondingSequence.js';
 import { setupPalette } from './ui/palette.js';
 import { setupInteraction } from './ui/interaction.js';
 import { setupPanel } from './ui/panel.js';
@@ -18,10 +19,11 @@ const model = new ChamberModel({ halfExtents: demo.halfExtents, maxAtoms: demo.m
 const sceneCtx = createScene(viewportEl, { halfExtents: demo.halfExtents });
 const settings = new DisplaySettings();
 const atomViews = new AtomViews(sceneCtx, model, settings);
-const orbitalClouds = new OrbitalClouds(sceneCtx, model, settings);
+const orbitals = new OrbitalSurfaces(sceneCtx, model, settings);
 sceneCtx.scene.add(createAxisGizmo(demo.halfExtents));
 const session = new Session(model);
 new BondPreview(sceneCtx, model, session);
+const sequence = new BondingSequence({ sceneCtx, model, session, clouds: orbitals, captionEl: document.getElementById('stage-caption') });
 session.on('analysis', a => atomViews.setFlagged(new Set(a ? a.issues.flatMap(i => i.atomIds) : [])));
 
 const toastEl = document.getElementById('toast');
@@ -38,4 +40,4 @@ setupInteraction({ sceneCtx, model, atomViews, notify });
 setupPanel({ root: document.getElementById('panel'), model, settings, session, sceneCtx, demo });
 
 // Handy for debugging from the browser console.
-window.electronBonds = { model, settings, session, sceneCtx, atomViews, orbitalClouds };
+window.electronBonds = { model, settings, session, sequence, sceneCtx, atomViews, orbitals };

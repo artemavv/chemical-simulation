@@ -10,7 +10,8 @@ Each type of bond will have its own demo, allowing students to simulate differen
     simulation (bond geometry, fields) may still move atoms in full 3D
 - atoms/molecules can be rotated by mouse in 3D space
 = each atom is depicted by a sphere of suitable diameter
-- electron orbitals are depicted as fuzzy clouds
+- electron orbitals are depicted as semi-transparent 3D volumes with a clear boundary
+  (boundary surface enclosing a chosen share of the electron probability, default 90 %)
 - areas of orbital intersections have different colors
 - a student can select several suitable atoms for the specified type of bond
 - a student can enable random influence of external electric fields to see how molecule reacts to them and changes its form

@@ -1,6 +1,6 @@
 import { getElement } from '../data/elements.js';
 import { atomicOrbitals } from '../chem/orbitals.js';
-import { ORBITAL_COLORS } from '../render/orbitalClouds.js';
+import { ORBITAL_COLORS } from '../render/orbitalSurfaces.js';
 import { BOND_COLORS } from '../render/bondPreview.js';
 import { hybridLabel, describeFormula } from '../chem/bonding.js';
 
@@ -26,16 +26,23 @@ export function setupPanel({ root, model, settings, session, sceneCtx, demo }) {
   });
 
   const analysisEl = $('#analysis');
+  const updateStart = () => { startBtn.disabled = model.count === 0 || session.analysis != null; };
   session.on('analysis', analysis => {
     renderAnalysis(analysisEl, analysis, model);
     renderCard();
+    updateStart();
+    renderLegend($('#orbital-legend'), settings, !!analysis?.ok);
   });
-  model.on('changed', () => { startBtn.disabled = model.count === 0; });
+  model.on('changed', updateStart);
   $('#btn-view').addEventListener('click', () => sceneCtx.resetView());
 
   bindSettings(root, settings);
+  const enclosedOut = $('#enclosed-value');
+  const showEnclosed = () => { enclosedOut.textContent = `${Math.round(settings.get('enclosed') * 100)} %`; };
+  settings.on('changed', ({ key }) => key === 'enclosed' && showEnclosed());
+  showEnclosed();
   renderLegend($('#orbital-legend'), settings);
-  settings.on('changed', ({ key }) => key === 'colorMode' && renderLegend($('#orbital-legend'), settings));
+  settings.on('changed', ({ key }) => key === 'colorMode' && renderLegend($('#orbital-legend'), settings, !!session.analysis?.ok));
 
   const summaryEl = $('#chamber-summary');
   const cardEl = $('#atom-card');
@@ -188,10 +195,14 @@ function bindSettings(root, settings) {
   sync();
 }
 
-function renderLegend(el, settings) {
+function renderLegend(el, settings, bonded = false) {
+  const overlap = [[ORBITAL_COLORS.sigmaOverlap, 'σ overlap'], [ORBITAL_COLORS.piOverlap, 'π overlap']];
   const items = settings.get('colorMode') === 'phase'
-    ? [[ORBITAL_COLORS.phasePositive, 'ψ > 0'], [ORBITAL_COLORS.phaseNegative, 'ψ < 0']]
-    : [[ORBITAL_COLORS.s, 's'], [ORBITAL_COLORS.px, 'pₓ'], [ORBITAL_COLORS.py, 'pᵧ'], [ORBITAL_COLORS.pz, 'p<sub>z</sub>'], [ORBITAL_COLORS.core, 'inner shell']];
+    ? [[ORBITAL_COLORS.phasePositive, 'ψ > 0'], [ORBITAL_COLORS.phaseNegative, 'ψ < 0'], ...(bonded ? overlap : [])]
+    : bonded
+      ? [[ORBITAL_COLORS.sigma, 'σ-bond orbital'], [ORBITAL_COLORS.pi, 'π orbital'], [ORBITAL_COLORS.lone, 'lone pair'],
+         [ORBITAL_COLORS.radical, 'unpaired e⁻'], ...overlap]
+      : [[ORBITAL_COLORS.s, 's'], [ORBITAL_COLORS.px, 'pₓ'], [ORBITAL_COLORS.py, 'pᵧ'], [ORBITAL_COLORS.pz, 'p<sub>z</sub>'], [ORBITAL_COLORS.core, 'inner shell']];
   el.innerHTML = items.map(([c, label]) => `<span><i style="background:${c}"></i>${label}</span>`).join('');
 }
 

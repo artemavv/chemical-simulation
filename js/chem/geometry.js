@@ -185,3 +185,27 @@ function centroid(points) {
   const s = points.reduce((acc, p) => add(acc, p), [0, 0, 0]);
   return scale(s, 1 / points.length);
 }
+
+/**
+ * Shifts each molecule (as a whole) so all its atoms lie inside the chamber, keeping `margin(id)`
+ * from the walls. Mutates and returns `positions`. A molecule larger than the chamber is centred.
+ */
+export function fitInside(positions, molecules, halfExtents, margin = () => 0) {
+  for (const mol of molecules) {
+    if (mol.isolated) continue;
+    const shift = [0, 0, 0];
+    for (let k = 0; k < 3; k++) {
+      let lo = Infinity, hi = -Infinity;
+      for (const id of mol.atomIds) {
+        lo = Math.min(lo, positions.get(id)[k] - margin(id));
+        hi = Math.max(hi, positions.get(id)[k] + margin(id));
+      }
+      const h = halfExtents[k];
+      if (hi - lo > 2 * h) shift[k] = -(lo + hi) / 2;
+      else if (lo < -h) shift[k] = -h - lo;
+      else if (hi > h) shift[k] = h - hi;
+    }
+    for (const id of mol.atomIds) positions.set(id, add(positions.get(id), shift));
+  }
+  return positions;
+}

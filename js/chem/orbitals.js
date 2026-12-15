@@ -229,3 +229,59 @@ export function sampleOrbital(orb, count, seed = 1, { enclosed = 1 } = {}) {
   }
   return { positions, phases };
 }
+
+/**
+ * Density level of the boundary surface that encloses `enclosed` of the probability, and the
+ * largest distance from the nucleus inside it. Estimated from `samples` exact |ψ|² samples:
+ * the region {|ψ|² ≥ t} holds the fraction of samples whose density is ≥ t.
+ * @returns {{ threshold: number, radius: number }}
+ */
+export function densityThreshold(orb, enclosed = 0.9, samples = 8000, seed = 12345) {
+  const { positions } = sampleOrbital(orb, Math.round(samples * enclosed), seed, { enclosed });
+  let threshold = Infinity, radius = 0;
+  for (let i = 0; i < positions.length; i += 3) {
+    const [x, y, z] = [positions[i], positions[i + 1], positions[i + 2]];
+    threshold = Math.min(threshold, density(orb, x, y, z));
+    radius = Math.max(radius, Math.hypot(x, y, z));
+  }
+  return { threshold, radius };
+}
+
+/**
+ * Fast evaluator of ψ for one orbital (constants precomputed); same values as psi(orb, …).
+ * Used for building surfaces, where ψ is evaluated hundreds of thousands of times.
+ */
+export function makePsi(orb) {
+  const { n, zeff } = orb;
+  const k = Math.pow(zeff / BOHR, 1.5);
+  const zr = zeff / BOHR;
+  const s = orb.s * Y00;
+  const [px, py, pz] = orb.p.map(v => v * P_NORM);
+  const hasS = orb.s !== 0, hasP = px !== 0 || py !== 0 || pz !== 0;
+  let Rs, Rp;
+  switch (n) {
+    case 1:
+      Rs = r => k * 2 * Math.exp(-zr * r);
+      Rp = () => 0;
+      break;
+    case 2: {
+      const cs = -k / (2 * Math.SQRT2), cp = k / (2 * Math.sqrt(6));
+      Rs = r => { const rho = zr * r; return cs * (2 - rho) * Math.exp(-rho / 2); };
+      Rp = r => { const rho = zr * r; return cp * rho * Math.exp(-rho / 2); };
+      break;
+    }
+    case 3: {
+      const cs = k * 2 / (81 * Math.sqrt(3)), cp = k * 4 / (81 * Math.sqrt(6));
+      Rs = r => { const rho = zr * r; return cs * (27 - 18 * rho + 2 * rho * rho) * Math.exp(-rho / 3); };
+      Rp = r => { const rho = zr * r; return cp * (rho * rho - 6 * rho) * Math.exp(-rho / 3); };
+      break;
+    }
+    default: throw new Error(`n=${n} not supported`);
+  }
+  return (x, y, z) => {
+    const r = Math.max(Math.sqrt(x * x + y * y + z * z), 1e-9);
+    let v = hasS ? s * Rs(r) : 0;
+    if (hasP) v += Rp(r) * (px * x + py * y + pz * z) / r;
+    return v;
+  };
+}

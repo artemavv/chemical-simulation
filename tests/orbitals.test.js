@@ -117,3 +117,19 @@ test('enclosed sampling keeps exactly `count` points, all denser than the droppe
   assert.ok(keptMin >= all[899] - 1e-12);
   assert.equal(all.filter(d => d >= keptMin).length, 900);
 });
+
+test('makePsi matches psi for s, p and hybrid orbitals of every shell', async () => {
+  const { makePsi } = await import('../js/chem/orbitals.js');
+  const orbs = [
+    ...atomicOrbitals('H'), ...atomicOrbitals('C'), ...atomicOrbitals('Cl'),
+    { n: 2, zeff: 3.25, s: 0.5, p: [0.3, -0.6, 0.5196] },
+    { n: 3, zeff: 6.1, s: 1 / Math.sqrt(3), p: [0, 0.8165, 0] },
+  ];
+  for (const orb of orbs) {
+    const f = makePsi(orb);
+    for (const [x, y, z] of [[0.1, 0.2, -0.3], [1, -0.5, 0.25], [-0.7, 0.9, 1.4], [0, 0, 0.05]]) {
+      const a = f(x, y, z), b = psi(orb, x, y, z);
+      assert.ok(Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b)), `${orb.id ?? 'hybrid'} at ${x},${y},${z}: ${a} vs ${b}`);
+    }
+  }
+});

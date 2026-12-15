@@ -33,6 +33,7 @@
 
     <section id="viewport" class="viewport" aria-label="Simulation chamber">
       <div class="drop-hint">Drop the atom into the chamber</div>
+      <div id="stage-caption" class="stage-caption" hidden aria-live="polite"></div>
       <div id="toast" class="toast" role="status"></div>
     </section>
 
@@ -59,7 +60,7 @@
 
       <section>
         <h2>Orbitals</h2>
-        <label class="switch"><input type="checkbox" data-setting="showOrbitals"> Show electron clouds</label>
+        <label class="switch"><input type="checkbox" data-setting="showOrbitals"> Show orbitals</label>
         <div class="settings-group" data-requires="showOrbitals">
           <div class="check-row">
             <label><input type="checkbox" data-setting="showS"> s</label>
@@ -73,10 +74,11 @@
             <label title="Sign of the wavefunction ψ"><input type="radio" data-setting="colorMode" name="colorMode" value="phase"> phase (±)</label>
           </fieldset>
           <div id="orbital-legend" class="orbital-legend small"></div>
-          <label class="slider"><span class="small muted">Cloud density</span>
-            <input type="range" data-setting="density" min="1000" max="10000" step="500"></label>
-          <label class="slider"><span class="small muted">Brightness</span>
-            <input type="range" data-setting="brightness" min="0.3" max="2.5" step="0.05"></label>
+          <label class="slider" title="Each surface encloses this share of the probability of finding the electron">
+            <span class="small muted">Boundary: <output id="enclosed-value"></output> of electron probability inside</span>
+            <input type="range" data-setting="enclosed" min="0.5" max="0.95" step="0.05"></label>
+          <label class="slider"><span class="small muted">Opacity</span>
+            <input type="range" data-setting="opacity" min="0.3" max="2" step="0.05"></label>
         </div>
       </section>
 

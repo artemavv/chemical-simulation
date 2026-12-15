@@ -6,7 +6,9 @@ import { radiusAngstrom } from '../data/elements.js';
  * and later driven by the physics engine. Positions are [x, y, z] arrays in Å.
  *
  * Events: 'atom-added' (atom), 'atom-moved' (atom), 'atom-removed' (atom),
- *         'cleared', 'selection-changed' (id | null), 'changed'
+ *         'cleared', 'selection-changed' (id | null),
+ *         'changed' — the student edited the chamber (add/move/remove/clear),
+ *         'simulated' — the simulation moved atoms (setPositions); not an edit
  */
 export class ChamberModel extends Emitter {
   #atoms = new Map();
@@ -52,6 +54,22 @@ export class ChamberModel extends Emitter {
     atom.position = this.#resolve(atom, position, lockY);
     this.emit('atom-moved', atom);
     this.emit('changed');
+  }
+
+  /**
+   * Moves atoms as the simulation dictates (no clamping or overlap resolution: bonded atoms are
+   * closer than the sum of their covalent radii). Emits 'atom-moved' per atom and 'simulated',
+   * but not 'changed', so results that depend on the student's edits stay valid.
+   * @param {Map<number, number[]>} positions
+   */
+  setPositions(positions) {
+    for (const [id, p] of positions) {
+      const atom = this.#atoms.get(id);
+      if (!atom) continue;
+      atom.position = [p[0], p[1], p[2]];
+      this.emit('atom-moved', atom);
+    }
+    this.emit('simulated');
   }
 
   removeAtom(id) {

@@ -8,8 +8,8 @@ export const DISPLAY_DEFAULTS = {
   showCore: false,          // inner-shell electrons
   showEmpty: true,          // unoccupied orbitals as faint ghosts
   colorMode: 'type',        // 'type' | 'phase'
-  density: 4000,            // points per fully occupied orbital
-  brightness: 1,
+  enclosed: 0.9,            // share of electron probability inside each drawn boundary surface
+  opacity: 1,
 };
 
 /** Display options shared by renderers and the panel. Emits 'changed' with { key, value }. */

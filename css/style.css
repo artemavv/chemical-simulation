@@ -173,3 +173,16 @@ h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color
   background: rgba(10, 15, 30, 0.7); pointer-events: none;
 }
 .atom-label.flagged { background: rgba(214, 130, 20, 0.9); }
+
+/* ---------- bonding animation caption ---------- */
+.stage-caption {
+  position: absolute; top: 1rem; left: 1rem; max-width: min(440px, calc(100% - 2rem));
+  padding: 0.75rem 0.9rem; border-radius: var(--radius);
+  background: rgba(20, 27, 46, 0.88); border: 1px solid var(--border);
+  backdrop-filter: blur(4px); font-size: 0.86rem; line-height: 1.45;
+}
+.caption-title { font-weight: 700; margin-bottom: 0.3rem; }
+.caption-text { color: var(--text); }
+.stage-caption ul { margin: 0.4rem 0 0; padding-left: 1.1rem; color: var(--muted); font-size: 0.8rem; }
+.caption-buttons { display: flex; gap: 0.5rem; margin-top: 0.6rem; }
+.caption-buttons:empty { display: none; }
