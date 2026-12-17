@@ -1,3 +1,4 @@
+import { Emitter } from '../core/events.js';
 import { bondedOrbitals, partnerOrbital } from '../chem/bondedOrbitals.js';
 import { getElement } from '../data/elements.js';
 
@@ -20,14 +21,17 @@ const HYBRID_TEXT = {
  *  2. σ bonds — atoms move into the molecule's geometry; head-on overlap turns yellow
  *  3. π bonds — side-by-side overlap of parallel p orbitals turns magenta
  * Captions explain each step; afterwards Replay / Back to placement are offered.
+ *
+ * Events: 'started' — the animation begins (also on replay); 'finished' — the molecule is complete.
  */
-export class BondingSequence {
+export class BondingSequence extends Emitter {
   #steps = [];
   #step = -1;
   #t = 0;
   #running = false;
 
   constructor({ sceneCtx, model, session, clouds, captionEl }) {
+    super();
     this.model = model;
     this.session = session;
     this.clouds = clouds;
@@ -48,8 +52,9 @@ export class BondingSequence {
   /** Put the atoms back where the student placed them and play again. */
   replay() {
     if (!this.session.analysis) return;
+    this.emit('started');
     this.model.setPositions(this.session.startPositions);
-    this.#begin();
+    this.#start(); // rebuilds the orbitals: the simulation may have turned them or broken bonds
   }
 
   /** Undo the bonding: atoms go back to the student's placement, orbitals become atomic again. */
@@ -68,6 +73,7 @@ export class BondingSequence {
     }
     const symbols = new Map(this.model.atoms.map(a => [a.id, a.symbol]));
     const orbitals = bondedOrbitals(analysis, geometry, symbols);
+    this.orbitals = orbitals;
     this.clouds.setBonded(orbitals, (id, orb) => partnerOrbital(orbitals, id, orb));
     this.clouds.buildOverlaps(geometry.positions); // overlap volumes at the final geometry
     this.#steps = ['hybridize', 'sigma', ...(analysis.pi > 0 ? ['pi'] : [])];
@@ -126,13 +132,17 @@ export class BondingSequence {
   #finish() {
     this.#running = false;
     const { analysis } = this.session;
+    const squeezed = [...analysis.atoms.values()].some(a => a.hybridization === 'sp3' && a.lonePairs > 0 && a.neighbors.length > 1);
     const pieces = analysis.molecules.filter(m => !m.isolated).map(m => m.formula).join(', ');
     this.#caption({
       title: `Bonded: ${analysis.sigma} σ${analysis.pi ? ` + ${analysis.pi} π` : ''} bond${analysis.sigma + analysis.pi > 1 ? 's' : ''}`,
       text: `${pieces}. Rotate the view to look at the overlap regions: ` +
-        `yellow = σ (head-on)${analysis.pi ? ', magenta = π (side by side)' : ''}. Moving an atom breaks the bonds.`,
+        `yellow = σ (head-on)${analysis.pi ? ', magenta = π (side by side)' : ''}. ` +
+        `${squeezed ? 'Lone pairs take up more room than bonds, so they squeeze the bond angles below 109.5°. ' : ''}` +
+        'Use Motion in the panel to set the molecule moving. Dragging an atom breaks the bonds.',
       buttons: [['Replay', () => this.replay()], ['Back to placement', () => this.backToPlacement()]],
     });
+    this.emit('finished');
   }
 
   #showStepCaption() {

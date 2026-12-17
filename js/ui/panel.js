@@ -128,7 +128,7 @@ function renderAnalysis(el, analysis, model) {
       `<li><b>${a.symbol}</b>${count > 1 ? ` ×${count}` : ''} · ${a.hybridization === 'p' ? 'unhybridized (p)' : hybridLabel(a.hybridization)}` +
       ` · ${a.lonePairs} lone pair${a.lonePairs === 1 ? '' : 's'}</li>`).join('');
     const bondRows = m.bonds.map(b => `
-      <tr>
+      <tr data-bond="${analysis.bonds.indexOf(b)}">
         <td><b>${sym(b.a)}${BOND_SYMBOL[b.order]}${sym(b.b)}</b></td>
         <td style="color:${b.pi ? BOND_COLORS.pi : BOND_COLORS.sigma}">${sigmaPi(b)}</td>
         <td>${Math.round(b.length * 100)} pm</td>

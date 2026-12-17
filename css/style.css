@@ -186,3 +186,26 @@ h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color
 .stage-caption ul { margin: 0.4rem 0 0; padding-left: 1.1rem; color: var(--muted); font-size: 0.8rem; }
 .caption-buttons { display: flex; gap: 0.5rem; margin-top: 0.6rem; }
 .caption-buttons:empty { display: none; }
+
+/* ---------- motion ---------- */
+.motion > * + * { margin-top: 0.55rem; }
+.motion p { margin-bottom: 0; }
+.motion h3 { font-size: 0.82rem; margin: 1rem 0 0; }
+.motion output { color: var(--text); font-weight: 600; }
+.motion #twist-controls > * { margin-top: 0.45rem; }
+.chips { display: flex; gap: 0.35rem; }
+.chip {
+  flex: 1; padding: 0.2rem 0; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--bg-raised); color: var(--muted); font: inherit; font-size: 0.74rem; cursor: pointer;
+}
+.chip:hover { border-color: var(--accent); color: var(--text); }
+.chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.angle-row { display: grid; grid-template-columns: 4.6rem 3.4rem 1fr; gap: 0.3rem; align-items: baseline; }
+.angle-row .num { font-variant-numeric: tabular-nums; text-align: right; }
+.twist-curve svg { display: block; width: 100%; height: auto; }
+.twist-curve text { fill: var(--muted); font-size: 9px; }
+.twist-curve .grid { stroke: var(--border); stroke-width: 1; }
+.twist-curve .axis { stroke: var(--muted); stroke-width: 1; }
+.twist-curve polyline { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.twist-curve circle { stroke: var(--bg-panel); stroke-width: 2; }
+.bond-table tr.broken { opacity: 0.6; text-decoration: line-through; }

@@ -51,6 +51,43 @@
 
       <section id="analysis" class="analysis" hidden aria-live="polite"></section>
 
+      <section id="motion" class="motion" hidden>
+        <h2>Motion</h2>
+        <div class="btn-row">
+          <button type="button" id="btn-pause" class="btn btn-small">Pause</button>
+          <button type="button" id="btn-restore" class="btn btn-small" title="Put the molecule together again">Restore molecule</button>
+        </div>
+        <label class="slider"><span class="small muted">Temperature: <output id="temperature-value"></output></span>
+          <input type="range" id="temperature" min="0" max="100" step="0.1"></label>
+        <div class="chips">
+          <button type="button" class="chip" data-temperature="0">0 K</button>
+          <button type="button" class="chip" data-temperature="300">300 K</button>
+          <button type="button" class="chip" data-temperature="2000">2000 K</button>
+          <button type="button" class="chip" data-temperature="6000">6000 K</button>
+        </div>
+        <p id="temperature-note" class="small"></p>
+        <p id="thermal" class="small muted"></p>
+        <label class="slider" title="1 fs = 10⁻¹⁵ s. A C–H bond vibrates once in about 11 fs.">
+          <span class="small muted">Slow motion: <output id="speed-value"></output></span>
+          <input type="range" id="speed" min="1" max="3" step="0.05"></label>
+        <label class="switch small" title="Otherwise the overall rotation is removed, so vibrations are easier to see">
+          <input type="checkbox" id="tumble"> Let molecules tumble</label>
+        <div id="angles" class="angles small"></div>
+
+        <h3>Twist test</h3>
+        <p id="twist-none" class="small muted">Nothing to twist here: a bond needs a bent group on both ends. Try ethane (C–C) or ethene (C=C).</p>
+        <div id="twist-controls" hidden>
+          <select id="twist-bond" class="select" aria-label="Bond to twist"></select>
+          <label class="slider"><span class="small muted">Twist: <output id="twist-value"></output></span>
+            <input type="range" id="twist" min="-180" max="180" step="5"></label>
+          <button type="button" id="btn-release" class="btn btn-small" disabled>Let go</button>
+          <p id="twist-readout" class="small"></p>
+          <div class="small muted">Energy of twisting, kJ/mol</div>
+          <div id="twist-curve" class="twist-curve"></div>
+          <p id="twist-note" class="small muted"></p>
+        </div>
+      </section>
+
       <section>
         <h2>Chamber</h2>
         <div id="chamber-summary"></div>

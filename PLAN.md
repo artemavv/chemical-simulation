@@ -28,8 +28,11 @@ js/chem/isosurface.js      – surface nets: closed triangle mesh of a scalar fi
 js/chem/orbitalMeshes.js   – orbital boundary surfaces and σ/π overlap volumes (pure, worker-safe)
 js/chem/bonding.js         – (M3) valence bookkeeping, bond perception, bond order, σ/π count
 js/chem/geometry.js        – (M3) VSEPR target angles, bond lengths
-js/sim/forcefield.js       – (M5) Morse bonds, angle springs, π torsion, Coulomb
-js/sim/integrator.js       – (M5) velocity-Verlet + Langevin thermostat
+js/chem/liveOrbitals.js    – (M5) orbital directions that follow the moving atoms
+js/sim/forcefield.js       – (M5) Morse bonds, angles with lone-pair squeeze, twist barriers, walls
+js/sim/simulation.js       – (M5) Langevin dynamics (BAOAB), bond breaking, twisting by hand
+js/render/motion.js        – (M5) runs the simulation and keeps model, orbitals and labels in step
+js/ui/motionPanel.js       – (M5) temperature, speed, live angles, twist test with energy curve
 js/sim/fields.js           – (M6) uniform / point-charge / random (Ornstein–Uhlenbeck) fields
 js/render/scene.js         – renderer, camera, orbit controls, chamber
 js/render/atomViews.js     – sphere meshes + labels synced with the model
@@ -58,7 +61,7 @@ Placement rule: the mouse only places/drags atoms in the horizontal XZ plane (`C
 | M2 | Orbitals | Orbitals per element (s, p), per-orbital toggles, boundary % and opacity sliders | ✅ |
 | M3 | Bonding engine | `bonding.js` + `geometry.js` with unit tests for all presets; suitability feedback; Start shows the analysis + dashed bond preview; examples menu | ✅ |
 | M4 | Start sequence | Staged animation with captions: hybridization crossfade → atoms move into geometry, σ overlap (yellow) → π overlap (magenta); Replay / Skip / Back to placement | ✅ |
-| M5 | Dynamics | Force field, temperature slider, twist test (C–C rotates, C=C resists) | |
+| M5 | Dynamics | Force field, temperature slider, twist test (C–C rotates, C=C resists) | ✅ |
 | M6 | External fields | Random field, placeable ± charges, uniform field, polarization, field arrows | |
 | M7 | Polish | Presets menu, legend, tooltips, help overlay, performance pass | |
 
@@ -104,14 +107,34 @@ M4 completes the stage-1 goal ("choose atoms, place them, click Start, see what 
   Terminal atoms use a pure p orbital for σ (textbook HCl, F₂, O₂, N₂ pictures); central atoms
   hybridize by steric number. Noble gases, isolated atoms and radicals get explanations.
   Known limitations: no rings, no formal charges/resonance (e.g. ozone, CO are shown as radicals).
-- **Target geometry** (`chem/geometry.js`): VSEPR-ideal angles (H₂O and NH₃ get 109.5°, not the real
-  104.5°/107°: the M5 force field can add lone-pair compression), tabulated bond lengths, staggered
+- **Target geometry** (`chem/geometry.js`): VSEPR-ideal angles (H₂O and NH₃ get 109.5°; the force
+  field then squeezes them to 104.5°/107° when the motion starts), tabulated bond lengths, staggered
   single bonds, parallel π orbitals across multiple bonds. Also returns every atom's orbital frame
   (σ domains, lone pairs, π directions), which M4 uses to build hybrid orbitals.
 - **Field response**: partial charges from electronegativity difference → force qE on atoms
   (dipole alignment, bond stretch); orbital surfaces shifted against the field to show polarization.
-- **Twist test**: user rotates one half of a molecule about a bond: free for σ-only, restoring
-  torque and fading π overlap for double/triple bonds.
+- **Dynamics** (`sim/`): starts when the Start animation finishes, at 0 K, so the student first sees
+  the lone pairs squeeze the angles. Units Å, amu, kJ/mol; steps ≤ 0.5 fs; shown in slow motion
+  (10–1000 fs per second). Bonds are Morse curves with the tabulated length and energy. Angle,
+  planarity and twist terms are switched off smoothly as their bonds stretch, so fragments move
+  freely and the same two atoms can bond again. A weak spring keeps each molecule near its place;
+  overall rotation is removed unless "Let molecules tumble" is on.
+- **Bond breaking**: a bond counts as broken 1.3 Å beyond its length and as re-formed below 0.45 Å.
+  Its orbitals then turn into unpaired-electron orbitals and its overlap volume disappears. The
+  slider goes to 10 000 K because only picoseconds are simulated; over longer times molecules
+  decompose at much lower temperatures. Median time to the first break at 8000 K (9 runs): F₂ 0.55
+  ps, Cl₂ 1.7 ps, N₂ and CO₂ never within 10 ps.
+- **Orbitals in motion**: σ orbitals point at the neighbour, lone pairs fill the remaining hybrid
+  directions, sp² p orbitals stay ⟂ the plane of their bonds, axis-only atoms follow their π
+  partner. Overlap volumes are carried along rigidly (stretched along the bond) and rebuilt in a
+  worker only when the two ends of a σ bond turn against each other.
+- **Twist test**: the student turns one half rigidly about a bond (motion is frozen while held) and
+  lets go. π bond: overlap ∝ |cos φ|, energy V·sin²φ with V = E(double) − E(single), 266 kJ/mol for
+  C=C; released past 90° it settles at 180°. Allene-type chains twist about the whole chain. sp³–sp³
+  bonds have a small three-fold barrier (ethane 12 kJ/mol); other single bonds turn freely.
+- **Limits of the dynamics**: no new bonds between atoms that were not bonded by Start (e.g. two
+  freed H atoms do not form H₂), σ and π break together when a bond is stretched, classical
+  vibrations only (no zero-point motion), conjugation is ignored.
 
 ## Answer to the "Questions" section of AGENTS.md
 

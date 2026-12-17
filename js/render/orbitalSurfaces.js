@@ -3,6 +3,7 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { atomicOrbitals } from '../chem/orbitals.js';
 import { MeshWorkers } from './meshWorkers.js';
 import { sigmaClip } from '../chem/orbitalMeshes.js';
+import { add, sub, scale, dot, cross, distance, normalize, perpendicularPart, anyPerpendicular } from '../chem/vec.js';
 
 /**
  * Colors for 'type' mode. Atomic p orbitals follow the x/y/z = red/green/blue axis convention.
@@ -73,6 +74,8 @@ const fragmentShader = /* glsl */ `
   }`;
 
 const Z = new THREE.Vector3(0, 0, 1);
+const tmp = new THREE.Vector3();
+const REBUILD_TWIST = 0.2; // rad
 
 /**
  * Orbitals drawn as boundary surfaces: the closed surface around the region that holds a chosen
@@ -90,8 +93,9 @@ const Z = new THREE.Vector3(0, 0, 1);
 export class OrbitalSurfaces {
   #atoms = new Map();      // atomId -> { group, symbol, atomic: Item[], bonded: Item[] | null }
   #shapes = new Map();     // canonical key -> { geometry, ready: Promise }
-  #overlaps = [];          // overlap meshes (world space)
+  #overlaps = [];          // { kind, a, b, indexA, indexB, mesh, snapshot, pending, strength }
   #overlapGeneration = 0;  // results of outdated overlap jobs are dropped
+  #live = null;            // latest { live, positions, bonds } from updateLive()
   #shared;
 
   constructor(sceneCtx, model, settings) {
@@ -184,53 +188,119 @@ export class OrbitalSurfaces {
    */
   buildOverlaps(positions) {
     this.#clearOverlaps();
-    const generation = this.#overlapGeneration;
     if (!this.orbitalsByAtom) return;
     for (const [id, orbitals] of this.orbitalsByAtom) {
-      for (const orb of orbitals) {
-        if (orb.neighborId == null || id > orb.neighborId) continue;
+      orbitals.forEach((orb, index) => {
+        if (orb.neighborId == null || id > orb.neighborId) return;
         const partner = this.partnerOf(id, orb);
-        if (!partner) continue;
-        // σ: share each atom's surroundings out between its σ bonds (π volumes are left whole).
-        const clip = orb.role === 'sigma'
-          ? [...this.#sigmaPlanes(id, orb.neighborId, positions), ...this.#sigmaPlanes(orb.neighborId, id, positions)]
-          : [];
-        this.workers.run('overlap', [orb, positions.get(id), partner, positions.get(orb.neighborId), undefined, clip])
-          .then(result => {
-            if (!result || generation !== this.#overlapGeneration) return;
-            this.#addOverlap(result, orb.role);
-          })
-          .catch(error => console.error('overlap mesh failed', error));
-      }
+        if (!partner) return;
+        const partnerIndex = this.orbitalsByAtom.get(orb.neighborId).indexOf(partner);
+        const overlap = { kind: orb.role, a: id, b: orb.neighborId, indexA: index, indexB: partnerIndex, mesh: null, snapshot: null, pending: false };
+        this.#overlaps.push(overlap);
+        this.#requestOverlap(overlap, positions, (atom, k) => normalize(this.orbitalsByAtom.get(atom)[k].p));
+      });
     }
+  }
+
+  /**
+   * Follows moving atoms: turns every orbital into its live direction, marks the orbitals of broken
+   * bonds as unpaired electrons, and carries the overlap volumes along with their bonds. A volume
+   * fades as its bond stretches, a π volume also as twisting turns its p orbitals apart.
+   * @param {LiveOrbitals} live  already updated for `positions`
+   * @param {Map<number, number[]>} positions
+   * @param {{ isBroken(a, b): boolean, strength(a, b): number }} bonds  strength 1 = intact … 0
+   */
+  updateLive(live, positions, bonds) {
+    for (const [id, entry] of this.#atoms) {
+      entry.bonded?.forEach((item, k) => {
+        const dir = live.direction(id, k);
+        if (dir) item.mesh.quaternion.setFromUnitVectors(Z, tmp.fromArray(dir));
+        if (item.orb.neighborId == null) return;
+        const broken = bonds.isBroken(id, item.orb.neighborId);
+        if (broken === !!item.broken) return;
+        item.broken = broken;
+        item.mesh.material.uniforms.uColor.value.set(ORBITAL_COLORS[broken ? 'radical' : this.#colorKey(item.orb)]);
+      });
+    }
+    this.#live = { live, positions, bonds };
+    for (const overlap of this.#overlaps) this.#follow(overlap);
+    this.#applyVisibility();
+  }
+
+  /** Places one overlap volume for the latest updateLive() state, and refreshes it if it is outdated. */
+  #follow(overlap) {
+    if (!this.#live) return;
+    const { live, positions, bonds } = this.#live;
+    const { a, b, kind, mesh, snapshot } = overlap;
+    const directionOf = (atom, k) => live.direction(atom, k);
+    const frame = overlapFrame(overlap, positions, directionOf, this.orbitalsByAtom);
+    overlap.strength = bonds.strength(a, b);
+    if (kind === 'pi') overlap.strength *= live.piAlignment(a, overlap.indexA, b, overlap.indexB, frame.u) ** 2;
+    if (!mesh) return;
+    mesh.material.uniforms.uAlpha.value = overlap.strength;
+    mesh.matrix.copy(carryMatrix(snapshot, frame));
+    mesh.matrixWorldNeedsUpdate = true;
+    // The cut faces of a σ volume depend on how its two ends are turned; rebuild when that changes.
+    const drift = Math.abs(Math.sin((frame.twist - snapshot.twist) / 2)) * 2;
+    if (kind === 'sigma' && drift > REBUILD_TWIST && !overlap.pending && overlap.strength > 0.9)
+      this.#requestOverlap(overlap, positions, directionOf);
+  }
+
+  /** Asks a worker for the volume at these positions; updateLive() moves it from there. */
+  #requestOverlap(overlap, positions, directionOf) {
+    const { a, b, indexA, indexB, kind } = overlap;
+    const generation = this.#overlapGeneration;
+    const snapshot = overlapFrame(overlap, positions, directionOf, this.orbitalsByAtom);
+    const oriented = (id, k) => {
+      const orb = this.orbitalsByAtom.get(id)[k];
+      const dir = directionOf(id, k);
+      const size = Math.hypot(...orb.p);
+      return dir ? { ...orb, p: dir.map(v => v * size) } : orb;
+    };
+    // σ: share each atom's surroundings out between its σ bonds (π volumes are left whole).
+    const clip = kind === 'sigma' ? [...this.#sigmaPlanes(a, b, positions), ...this.#sigmaPlanes(b, a, positions)] : [];
+    overlap.pending = true;
+    this.workers.run('overlap', [oriented(a, indexA), [...positions.get(a)], oriented(b, indexB), [...positions.get(b)], undefined, clip])
+      .then(result => {
+        if (generation !== this.#overlapGeneration) return;
+        overlap.pending = false;
+        if (result) this.#showOverlap(overlap, result, snapshot);
+      })
+      .catch(error => console.error('overlap mesh failed', error));
   }
 
   /** Clip planes at atom `id` separating its σ bond to `towardId` from its other σ bonds. */
   #sigmaPlanes(id, towardId, positions) {
-    const origin = positions.get(id);
-    const dirTo = nb => {
-      const d = positions.get(nb).map((v, k) => v - origin[k]);
-      const len = Math.hypot(...d);
-      return d.map(v => v / len);
-    };
+    const origin = [...positions.get(id)];
+    const dirTo = nb => normalize(sub(positions.get(nb), origin));
     const others = (this.orbitalsByAtom.get(id) ?? [])
       .filter(o => o.role === 'sigma' && o.neighborId != null && o.neighborId !== towardId)
       .map(o => dirTo(o.neighborId));
     return sigmaClip(origin, dirTo(towardId), others);
   }
 
-  #addOverlap(result, kind) {
+  #showOverlap(overlap, result, snapshot) {
+    overlap.snapshot = snapshot;
+    if (overlap.mesh) {
+      overlap.mesh.geometry.dispose();
+      overlap.mesh.geometry = fillGeometry(new THREE.BufferGeometry(), result);
+      this.#follow(overlap); // the atoms may have moved on, or stand still with no further updates
+      return;
+    }
+    const pi = overlap.kind === 'pi';
     const material = this.#material({
-      color: kind === 'pi' ? ORBITAL_COLORS.piOverlap : ORBITAL_COLORS.sigmaOverlap,
-      alpha: 1, baseAlpha: 0.2, rimAlpha: 0.6, fade: kind === 'pi' ? this.fades.pi : this.fades.sigma,
+      color: pi ? ORBITAL_COLORS.piOverlap : ORBITAL_COLORS.sigmaOverlap,
+      alpha: overlap.strength ?? 1, baseAlpha: 0.2, rimAlpha: 0.6, fade: pi ? this.fades.pi : this.fades.sigma,
       phaseColors: false,
     });
     const mesh = new THREE.Mesh(fillGeometry(new THREE.BufferGeometry(), result), material);
+    mesh.matrixAutoUpdate = false;
     mesh.renderOrder = 2;
     mesh.raycast = () => {};
-    mesh.userData.kind = kind;
+    mesh.userData.kind = overlap.kind;
+    overlap.mesh = mesh;
     this.overlapGroup.add(mesh);
-    this.#overlaps.push(mesh);
+    this.#follow(overlap);
     this.#applyVisibility();
   }
 
@@ -265,7 +335,9 @@ export class OrbitalSurfaces {
 
   #clearOverlaps() {
     this.#overlapGeneration++;
-    for (const mesh of this.#overlaps) {
+    this.#live = null;
+    for (const { mesh } of this.#overlaps) {
+      if (!mesh) continue;
       this.overlapGroup.remove(mesh);
       mesh.geometry.dispose();
       mesh.material.dispose();
@@ -350,7 +422,9 @@ export class OrbitalSurfaces {
     for (const { atomic, bonded } of this.#atoms.values())
       for (const item of [...atomic, ...(bonded ?? [])]) item.mesh.visible = this.#isVisible(item);
     const show = this.settings.get('showOrbitals');
-    for (const mesh of this.#overlaps) mesh.visible = show && mesh.material.uniforms.uFade.value > 0.001;
+    for (const { mesh } of this.#overlaps) {
+      if (mesh) mesh.visible = show && mesh.material.uniforms.uFade.value * mesh.material.uniforms.uAlpha.value > 0.001;
+    }
   }
 
   /** New boundary level: recompute every shape; meshes keep their old shape until the new one arrives. */
@@ -360,15 +434,50 @@ export class OrbitalSurfaces {
     const ready = [];
     for (const entry of this.#atoms.values()) {
       for (const item of [...entry.atomic, ...(entry.bonded ?? [])]) {
-        const { record, quaternion } = this.#shape(item.orb);
-        ready.push(record.ready.then(() => {
-          item.mesh.geometry = record.geometry;
-          item.mesh.quaternion.copy(quaternion);
-        }));
+        const { record } = this.#shape(item.orb); // same canonical orientation, so the rotation stays
+        ready.push(record.ready.then(() => { item.mesh.geometry = record.geometry; }));
       }
     }
     Promise.all(ready).then(() => old.forEach(r => r.geometry.dispose()));
   }
+}
+
+/**
+ * Coordinate frame of a bond: midpoint, length, axis u (a → b), a perpendicular e that turns with
+ * the molecule, and the twist of end b relative to end a about u.
+ */
+function overlapFrame({ kind, a, b, indexA, indexB }, positions, directionOf, orbitalsByAtom) {
+  const pa = positions.get(a), pb = positions.get(b);
+  const u = normalize(sub(pb, pa)) ?? [1, 0, 0];
+  const base = { mid: scale(add(pa, pb), 0.5), length: distance(pa, pb), u, twist: 0 };
+  if (kind === 'pi') {
+    const da = directionOf(a, indexA), db = directionOf(b, indexB);
+    return { ...base, e: perpendicularPart(dot(da, db) < 0 ? sub(da, db) : add(da, db), u) ?? anyPerpendicular(u) };
+  }
+  // σ: the atom's other σ bonds show how the end is turned (without any, the volume is round).
+  const side = (id, own) => {
+    const orbitals = orbitalsByAtom.get(id);
+    for (let k = 0; k < orbitals.length; k++) {
+      if (k === own || orbitals[k].role !== 'sigma') continue;
+      const dir = directionOf(id, k);
+      const e = dir && Math.abs(dot(dir, u)) < 0.98 ? perpendicularPart(dir, u) : null;
+      if (e) return e;
+    }
+    return null;
+  };
+  const ea = side(a, indexA), eb = side(b, indexB);
+  const twist = ea && eb ? Math.atan2(dot(cross(ea, eb), u), dot(ea, eb)) : 0;
+  return { ...base, e: ea ?? eb ?? anyPerpendicular(u), twist };
+}
+
+/** Matrix carrying a volume built in bond frame `from` to bond frame `to` (stretched along the bond). */
+function carryMatrix(from, to) {
+  const basis = ({ u, e }) => new THREE.Matrix4().makeBasis(new THREE.Vector3(...u), new THREE.Vector3(...e), new THREE.Vector3(...cross(u, e)));
+  return new THREE.Matrix4().makeTranslation(...to.mid)
+    .multiply(basis(to))
+    .multiply(new THREE.Matrix4().makeScale(to.length / from.length, 1, 1))
+    .multiply(basis(from).transpose())
+    .multiply(new THREE.Matrix4().makeTranslation(...from.mid.map(v => -v)));
 }
 
 /** Copies a worker result ({positions, normals, indices, phases}) into a BufferGeometry. */

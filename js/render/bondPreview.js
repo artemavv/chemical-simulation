@@ -15,6 +15,11 @@ export class BondPreview {
     model.on('atom-moved', () => this.#follow());
   }
 
+  /** Hides the line and label of broken bonds. */
+  setBroken(isBroken) {
+    for (const { line, label, bond } of this.items ?? []) line.visible = label.visible = !isBroken(bond.a, bond.b);
+  }
+
   /** Keeps lines and labels attached to the atoms while they move. */
   #follow() {
     for (const { line, label, bond } of this.items ?? []) {
