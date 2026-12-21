@@ -7,6 +7,7 @@ export const DISPLAY_DEFAULTS = {
   showP: true,
   showCore: false,          // inner-shell electrons
   showEmpty: true,          // unoccupied orbitals as faint ghosts
+  bondsOnly: true,          // after Start: hide all orbitals, show only the σ / π bond overlap volumes
   colorMode: 'type',        // 'type' | 'phase'
   enclosed: 0.9,            // share of electron probability inside each drawn boundary surface
   opacity: 1,

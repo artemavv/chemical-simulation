@@ -111,3 +111,25 @@ export function buildOverlapMesh(orbA, posA, orbB, posB, enclosed = OVERLAP_ENCL
   if (mesh.indices.length === 0) return null;
   return { ...mesh, phases: new Float32Array(mesh.positions.length / 3).fill(1) };
 }
+
+/**
+ * Region lying inside the boundary surfaces of both orbitals: where orbital A (surface enclosing
+ * `enclosedA` of its probability, nucleus at posA) reaches into orbital B. Used for the slight
+ * overlap in a hydrogen bond. Returns null if the surfaces do not intersect.
+ */
+export function buildIntersectionMesh(orbA, posA, enclosedA, orbB, posB, enclosedB) {
+  const a = densityThreshold(orbA, enclosedA), b = densityThreshold(orbB, enclosedB);
+  const pad = 2 * OVERLAP_CELL; // the mesh must close inside the box
+  const lo = [0, 1, 2].map(k => Math.max(posA[k] - a.radius, posB[k] - b.radius) - pad);
+  const hi = [0, 1, 2].map(k => Math.min(posA[k] + a.radius, posB[k] + b.radius) + pad);
+  if (lo.some((v, k) => v >= hi[k])) return null;
+  const res = [0, 1, 2].map(k => Math.max(16, Math.min(OVERLAP_MAX_RES, Math.ceil((hi[k] - lo[k]) / (OVERLAP_CELL / 2)))));
+  const fa = makePsi(orbA), fb = makePsi(orbB);
+  const inside = (psi, threshold) => (psi === 0 ? OUTSIDE : Math.log((psi * psi) / threshold));
+  const field = (x, y, z) => Math.min(
+    inside(fa(x - posA[0], y - posA[1], z - posA[2]), a.threshold),
+    inside(fb(x - posB[0], y - posB[1], z - posB[2]), b.threshold));
+  const mesh = surfaceNets(field, lo, hi, res);
+  if (mesh.indices.length === 0) return null;
+  return { ...mesh, phases: new Float32Array(mesh.positions.length / 3).fill(1) };
+}

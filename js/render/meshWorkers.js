@@ -1,6 +1,6 @@
-import { buildOrbitalShape, buildOverlapMesh } from '../chem/orbitalMeshes.js';
+import { buildOrbitalShape, buildOverlapMesh, buildIntersectionMesh } from '../chem/orbitalMeshes.js';
 
-const LOCAL = { shape: buildOrbitalShape, overlap: buildOverlapMesh };
+const LOCAL = { shape: buildOrbitalShape, overlap: buildOverlapMesh, intersection: buildIntersectionMesh };
 
 /**
  * Small pool of module Web Workers for mesh building. run(type, args) returns a Promise.

@@ -19,7 +19,9 @@ Tests: `npm test` (Node's built-in test runner; covers the DOM-free `core/`, `ch
 index.html                 – layout + import map
 css/style.css
 vendor/                    – three.module.js, OrbitControls, CSS2DRenderer
-js/main.js                 – bootstrap: model + scene + UI, loads a demo
+js/main.js                 – bootstrap: scene, mode switcher (mode kept in the address: #sigma-pi, #hydrogen)
+js/modes/sigmaPi.js        – wires up the σ/π mode (model, views, palette, panels)
+js/modes/hydrogen.js       – (H1) wires up the hydrogen-bond mode
 js/core/events.js          – tiny event emitter
 js/core/model.js           – chamber state: atoms, selection (DOM/Three-free)
 js/data/elements.js        – element data: radius, CPK color, EN, valence, configuration
@@ -42,7 +44,14 @@ js/render/fieldViz.js      – (M6) field arrows / lines
 js/ui/palette.js           – element palette, drag-n-drop + click-to-add
 js/ui/interaction.js       – picking, dragging atoms, keyboard shortcuts
 js/ui/panel.js             – buttons, toggles, info card
-js/demos/registry.js       – demo registry (future: ionic, hydrogen, metallic, coordination)
+js/data/molecules.js       – (H1) rigid H₂O and NH₃: geometry, charges on H atoms and lone pairs
+js/core/moleculeModel.js   – (H1) molecules in the chamber (add, move, turn, remove, select)
+js/sim/rigidBodies.js      – (H1) rigid-body Langevin dynamics, Coulomb + Lennard-Jones forces
+js/chem/hydrogenBonds.js   – (H1) finds hydrogen bonds from the positions, with hysteresis
+js/render/moleculeViews.js, hydrogenBondViews.js, moleculeMotion.js – (H1) drawing and running
+js/ui/hydrogenPanel.js     – (H1) bond table, temperature, speed, display options, hints
+js/demos/registry.js       – demo registry (future: ionic, metallic, coordination)
+js/demos/hydrogen.js       – (H1) hydrogen-bond config: molecules, example mixtures, texts
 js/demos/sigmaPi.js        – stage-1 demo config: elements, presets, texts
 tests/                     – node --test unit tests
 ```
@@ -64,6 +73,7 @@ Placement rule: the mouse only places/drags atoms in the horizontal XZ plane (`C
 | M5 | Dynamics | Force field, temperature slider, twist test (C–C rotates, C=C resists) | ✅ |
 | M6 | External fields | Random field, placeable ± charges, uniform field, polarization, field arrows | |
 | M7 | Polish | Presets menu, legend, tooltips, help overlay, performance pass | |
+| H1 | Hydrogen-bond mode | Mode switcher; H₂O and NH₃ molecules, hydrogen bonds shown as they form and break (branch `hydrogen-bonds`) | ✅ |
 
 M4 completes the stage-1 goal ("choose atoms, place them, click Start, see what happens").
 
@@ -135,6 +145,28 @@ M4 completes the stage-1 goal ("choose atoms, place them, click Start, see what 
 - **Limits of the dynamics**: no new bonds between atoms that were not bonded by Start (e.g. two
   freed H atoms do not form H₂), σ and π break together when a bond is stretched, classical
   vibrations only (no zero-point motion), conjugation is ignored.
+
+## Hydrogen-bond mode (H1)
+
+- **Modes**: renderer, camera and chamber are shared; each mode has its own scene layer, model,
+  palette and panel. A hidden mode stands still and keeps its contents.
+- **Model**: nothing in the simulation "knows" about hydrogen bonds. Molecules are rigid, with
+  positive charges on the H atoms, negative ones at the lone pairs, and a Lennard-Jones sphere on
+  O/N; bonds form because δ+ hydrogen is drawn to a lone pair. Water is the published TIP5P model.
+  Ammonia is built the same way with parameters chosen here. Best pair energies (kJ/mol): O–H···N
+  −30, O–H···O −28, N–H···O −15, N–H···N −14.
+- **Why rigid**: hydrogen bonds live for picoseconds, O–H vibrations for femtoseconds. 1 fs steps,
+  0.16 ps shown per second by default (slider 0.1–3 ps); 16 molecules cost ≈ 75 ms of computing per ps.
+- **Detection**: H···Y ≤ 2.5 Å and X–H···Y ≥ 140° to count as formed; a formed bond lasts up to
+  2.9 Å / 115° so it does not flicker. One bond per H atom and one per lone pair.
+- **Drawing**: cyan dashed line from H to O/N; a small cyan lens where the lone pair (90 % surface)
+  reaches into the H atom's 1s cloud (60 % surface). It is deliberately small: the bond is mainly
+  electrostatic. σ overlap volumes can be switched on to compare with covalent bonds.
+- **Placement**: XZ-plane rule as for atoms; Shift + drag turns a molecule. Molecules can be added,
+  dragged and removed while the simulation runs. A weak spring on the common centre of mass keeps
+  the group in the middle without affecting relative motion.
+- **Limits**: no proton transfer (no NH₄⁺/OH⁻), no polarization, ammonia does not invert, at most
+  16 molecules in an empty chamber, so melting and boiling points are not those of the bulk liquids.
 
 ## Answer to the "Questions" section of AGENTS.md
 

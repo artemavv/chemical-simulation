@@ -1,7 +1,7 @@
 /** Web Worker: builds orbital and overlap meshes off the main thread. */
-import { buildOrbitalShape, buildOverlapMesh } from '../chem/orbitalMeshes.js';
+import { buildOrbitalShape, buildOverlapMesh, buildIntersectionMesh } from '../chem/orbitalMeshes.js';
 
-const JOBS = { shape: buildOrbitalShape, overlap: buildOverlapMesh };
+const JOBS = { shape: buildOrbitalShape, overlap: buildOverlapMesh, intersection: buildIntersectionMesh };
 
 self.onmessage = ({ data: { id, type, args } }) => {
   try {

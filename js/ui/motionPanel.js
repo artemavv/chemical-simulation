@@ -172,7 +172,7 @@ export function setupMotionPanel({ root, motion, model, session, notify }) {
     showThermalEnergy();
   });
   function markBroken() {
-    for (const row of root.querySelectorAll('[data-bond]')) row.classList.toggle('broken', !!motion.sim.broken[row.dataset.bond]);
+    for (const row of document.querySelectorAll('#analysis [data-bond]')) row.classList.toggle('broken', !!motion.sim.broken[row.dataset.bond]);
   }
 
   speed.value = Math.log10(motion.speed);

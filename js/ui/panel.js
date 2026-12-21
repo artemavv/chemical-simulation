@@ -7,8 +7,9 @@ import { hybridLabel, describeFormula } from '../chem/bonding.js';
 /** Right-hand control panel: actions, display options, chamber summary, atom info card. */
 export function setupPanel({ root, model, settings, session, sceneCtx, demo }) {
   const $ = sel => root.querySelector(sel);
+  // the Result and Atom cards sit in the left sidebar, outside root
+  const $side = sel => document.querySelector(sel);
 
-  document.getElementById('demo-title').textContent = demo.title;
   $('#demo-description').textContent = demo.description;
 
   const startBtn = $('#btn-start');
@@ -25,7 +26,7 @@ export function setupPanel({ root, model, settings, session, sceneCtx, demo }) {
     for (const a of preset.atoms) model.addAtom(a.symbol, a.position, { lockY: true });
   });
 
-  const analysisEl = $('#analysis');
+  const analysisEl = $side('#analysis');
   const updateStart = () => { startBtn.disabled = model.count === 0 || session.analysis != null; };
   session.on('analysis', analysis => {
     renderAnalysis(analysisEl, analysis, model);
@@ -34,6 +35,7 @@ export function setupPanel({ root, model, settings, session, sceneCtx, demo }) {
     renderLegend($('#orbital-legend'), settings, !!analysis?.ok);
   });
   model.on('changed', updateStart);
+  renderAnalysis(analysisEl, session.analysis, model);
   $('#btn-view').addEventListener('click', () => sceneCtx.resetView());
 
   bindSettings(root, settings);
@@ -42,10 +44,10 @@ export function setupPanel({ root, model, settings, session, sceneCtx, demo }) {
   settings.on('changed', ({ key }) => key === 'enclosed' && showEnclosed());
   showEnclosed();
   renderLegend($('#orbital-legend'), settings);
-  settings.on('changed', ({ key }) => key === 'colorMode' && renderLegend($('#orbital-legend'), settings, !!session.analysis?.ok));
+  settings.on('changed', ({ key }) => (key === 'colorMode' || key === 'bondsOnly') && renderLegend($('#orbital-legend'), settings, !!session.analysis?.ok));
 
   const summaryEl = $('#chamber-summary');
-  const cardEl = $('#atom-card');
+  const cardEl = $side('#atom-card');
 
   function renderSummary() {
     const atoms = model.atoms;
@@ -66,14 +68,14 @@ export function setupPanel({ root, model, settings, session, sceneCtx, demo }) {
   function renderCard() {
     const atom = model.selected;
     if (!atom) {
-      cardEl.hidden = true;
+      cardEl.style.removeProperty('--el-color');
+      cardEl.innerHTML = '<p class="muted small">No atom selected</p>';
       return;
     }
     const el = getElement(atom.symbol);
     const note = el.valence === 0
       ? 'Noble gas: its outer shell is full, so it forms no covalent bonds.'
       : `Usually forms ${el.valence} covalent bond${el.valence > 1 ? 's' : ''}.`;
-    cardEl.hidden = false;
     cardEl.style.setProperty('--el-color', el.color);
     cardEl.innerHTML = `
       <div class="card-head">
@@ -107,11 +109,9 @@ const escapeHtml = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', 
 /** Results of Start: molecules with bonds and hybridization, then explanations of problems. */
 function renderAnalysis(el, analysis, model) {
   if (!analysis) {
-    el.hidden = true;
-    el.innerHTML = '';
+    el.innerHTML = '<h2>Result</h2><p class="muted small">Press Start to see the result</p>';
     return;
   }
-  el.hidden = false;
   const sym = id => model.getAtom(id).symbol;
   const sigmaPi = b => b.pi === 0 ? 'σ' : `σ + ${b.pi > 1 ? b.pi : ''}π`;
   const molecules = analysis.molecules.filter(m => !m.isolated);
@@ -169,7 +169,7 @@ function roleInMolecule(info) {
  * Controls carry data-setting="key"; radios use their value, checkboxes their checked state,
  * ranges a number. Elements with data-requires="key" are disabled while that setting is false.
  */
-function bindSettings(root, settings) {
+export function bindSettings(root, settings) {
   const controls = [...root.querySelectorAll('[data-setting]')];
   const sync = () => {
     for (const el of controls) {
@@ -197,7 +197,9 @@ function bindSettings(root, settings) {
 
 function renderLegend(el, settings, bonded = false) {
   const overlap = [[ORBITAL_COLORS.sigmaOverlap, 'σ overlap'], [ORBITAL_COLORS.piOverlap, 'π overlap']];
-  const items = settings.get('colorMode') === 'phase'
+  const items = bonded && settings.get('bondsOnly')
+    ? overlap
+    : settings.get('colorMode') === 'phase'
     ? [[ORBITAL_COLORS.phasePositive, 'ψ > 0'], [ORBITAL_COLORS.phaseNegative, 'ψ < 0'], ...(bonded ? overlap : [])]
     : bonded
       ? [[ORBITAL_COLORS.sigma, 'σ-bond orbital'], [ORBITAL_COLORS.pi, 'π orbital'], [ORBITAL_COLORS.lone, 'lone pair'],

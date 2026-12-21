@@ -18,26 +18,55 @@
 <body>
   <header class="topbar">
     <h1>Electron Bonds</h1>
-    <span class="muted" id="demo-title"></span>
+    <div id="mode-switch" class="mode-switch" role="radiogroup" aria-label="Simulation mode"></div>
   </header>
 
   <main class="layout">
-    <aside class="palette" aria-label="Element palette">
+    <aside class="palette" aria-label="Element palette" data-for="sigma-pi">
       <h2>Atoms</h2>
       <p class="muted small">Drag into the chamber or click to add.</p>
       <div id="palette-list" class="palette-list"></div>
       <div class="legend small muted">
         <span>Z</span><span>symbol</span><span>electronegativity</span>
       </div>
+
+      <section id="analysis" class="analysis" aria-live="polite"></section>
+
+      <section id="atom-card" class="atom-card"></section>
+    </aside>
+    <aside class="palette" aria-label="Molecule palette" data-for="hydrogen">
+      <h2>Molecules</h2>
+      <p class="muted small">Drag into the chamber or click to add.</p>
+      <div id="molecule-list" class="palette-list"></div>
+      <div class="color-key small muted">
+        <span><i style="background:#ff0d0d"></i>oxygen, δ−</span>
+        <span><i style="background:#3050f8"></i>nitrogen, δ−</span>
+        <span><i style="background:#ffffff"></i>hydrogen, δ+</span>
+        <span><i style="background:#cbd5e1;opacity:.6"></i>lone pair</span>
+        <span><i style="background:#22d3ee"></i>hydrogen bond</span>
+      </div>
+
+      <section id="h-bonds" class="analysis">
+        <h2>Hydrogen bonds</h2>
+        <div class="bond-count"><b id="h-count"></b> <span id="h-average" class="small muted"></span></div>
+        <table id="h-table" class="hydrogen-table"></table>
+        <p id="h-note" class="small muted"></p>
+      </section>
+
+      <section id="h-card" class="atom-card"></section>
     </aside>
 
     <section id="viewport" class="viewport" aria-label="Simulation chamber">
-      <div class="drop-hint">Drop the atom into the chamber</div>
-      <div id="stage-caption" class="stage-caption" hidden aria-live="polite"></div>
+      <div class="drop-hint">Drop it into the chamber</div>
+      <div id="stage-caption" class="stage-caption" hidden aria-live="polite" data-for="sigma-pi"></div>
+      <div id="hydrogen-caption" class="stage-caption" hidden aria-live="polite" data-for="hydrogen">
+        <div class="caption-title"></div>
+        <div class="caption-text"></div>
+      </div>
       <div id="toast" class="toast" role="status"></div>
     </section>
 
-    <aside id="panel" class="panel">
+    <aside id="panel" class="panel" data-for="sigma-pi">
       <section>
         <p id="demo-description" class="small"></p>
         <select id="preset-select" class="select" aria-label="Load an example molecule">
@@ -48,8 +77,6 @@
           <button type="button" id="btn-reset" class="btn">Reset</button>
         </div>
       </section>
-
-      <section id="analysis" class="analysis" hidden aria-live="polite"></section>
 
       <section id="motion" class="motion" hidden>
         <h2>Motion</h2>
@@ -93,8 +120,6 @@
         <div id="chamber-summary"></div>
       </section>
 
-      <section id="atom-card" class="atom-card" hidden></section>
-
       <section>
         <h2>Orbitals</h2>
         <label class="switch"><input type="checkbox" data-setting="showOrbitals"> Show orbitals</label>
@@ -105,6 +130,7 @@
             <label title="Electrons of inner (filled) shells"><input type="checkbox" data-setting="showCore"> inner shell</label>
             <label title="Unoccupied orbitals, drawn faintly"><input type="checkbox" data-setting="showEmpty"> empty</label>
           </div>
+          <label class="check" title="After Start, hide all orbitals and show only the σ and π bonds (their overlap regions)"><input type="checkbox" data-setting="bondsOnly"> Only bonds</label>
           <fieldset class="radio-group inline">
             <legend class="small muted">Color by</legend>
             <label><input type="radio" data-setting="colorMode" name="colorMode" value="type"> orbital type</label>
@@ -133,6 +159,66 @@
         <h2>Controls</h2>
         <ul>
           <li><b>Drag atom</b> — move it across the grid (XZ plane)</li>
+          <li><b>Drag empty space</b> — rotate view</li>
+          <li><b>Right-drag</b> — pan · <b>Wheel</b> — zoom</li>
+          <li><b>Del</b> — remove selected · <b>Esc</b> — deselect</li>
+        </ul>
+      </section>
+    </aside>
+
+    <aside id="hydrogen-panel" class="panel" data-for="hydrogen">
+      <section>
+        <p id="h-description" class="small"></p>
+        <select id="h-preset" class="select" aria-label="Load an example mixture">
+          <option value="">Load an example…</option>
+        </select>
+        <div class="btn-row">
+          <button type="button" id="h-start" class="btn btn-primary" disabled>Start</button>
+          <button type="button" id="h-reset" class="btn">Reset</button>
+        </div>
+      </section>
+
+      <section class="motion">
+        <h2>Motion</h2>
+        <label class="slider"><span class="small muted">Temperature: <output id="h-temperature-value"></output></span>
+          <input type="range" id="h-temperature" min="0" max="600" step="10"></label>
+        <div class="chips">
+          <button type="button" class="chip" data-temperature="0">0 K</button>
+          <button type="button" class="chip" data-temperature="100">100 K</button>
+          <button type="button" class="chip" data-temperature="300">300 K</button>
+          <button type="button" class="chip" data-temperature="500">500 K</button>
+        </div>
+        <p id="h-temperature-note" class="small"></p>
+        <label class="slider" title="1 ps = 10⁻¹² s. A hydrogen bond in liquid water lives for about 1–2 ps.">
+          <span class="small muted">Slow motion: <output id="h-speed-value"></output></span>
+          <input type="range" id="h-speed" min="2" max="3.5" step="0.05"></label>
+      </section>
+
+      <section>
+        <h2>Chamber</h2>
+        <div id="h-summary"></div>
+      </section>
+
+      <section>
+        <h2>Display</h2>
+        <div class="settings-group">
+          <label class="check" title="Where the two lone pairs of O, or the one of N, are found 90 % of the time"><input type="checkbox" data-setting="showLonePairs"> Lone pairs</label>
+          <label class="check" title="Where the lone pair reaches into the electron cloud of the H atom. It is small: a hydrogen bond is mainly electrostatic attraction"><input type="checkbox" data-setting="showOverlap"> Lone pair–H overlap</label>
+          <label class="check"><input type="checkbox" data-setting="showSigma"> Covalent σ bonds (yellow)</label>
+          <label class="check"><input type="checkbox" data-setting="showCharges"> Partial charges δ+ / δ−</label>
+          <label class="check"><input type="checkbox" data-setting="showSymbols"> Element symbols</label>
+          <label class="check"><input type="checkbox" data-setting="showLengths"> Hydrogen bond lengths</label>
+          <label class="slider"><span class="small muted">Opacity</span>
+            <input type="range" data-setting="opacity" min="0.3" max="2" step="0.05"></label>
+        </div>
+        <button type="button" id="h-view" class="btn btn-small">Reset view</button>
+      </section>
+
+      <section class="help small muted">
+        <h2>Controls</h2>
+        <ul>
+          <li><b>Drag molecule</b> — move it across the grid (XZ plane)</li>
+          <li><b>Shift + drag molecule</b> — turn it</li>
           <li><b>Drag empty space</b> — rotate view</li>
           <li><b>Right-drag</b> — pan · <b>Wheel</b> — zoom</li>
           <li><b>Del</b> — remove selected · <b>Esc</b> — deselect</li>

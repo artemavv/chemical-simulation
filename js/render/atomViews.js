@@ -58,7 +58,7 @@ export class AtomViews {
     const el = getElement(atom.symbol);
     const material = new THREE.MeshStandardMaterial({ color: el.color, roughness: 0.35, metalness: 0.05 });
     const mesh = new THREE.Mesh(this.#sphere, material);
-    mesh.userData.atomId = atom.id;
+    mesh.userData.itemId = atom.id;
 
     const halo = new THREE.Mesh(
       this.#haloGeometry,

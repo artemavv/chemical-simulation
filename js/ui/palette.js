@@ -1,39 +1,37 @@
-import { getElement } from '../data/elements.js';
-
-const MIME = 'application/x-element';
+const MIME = 'application/x-chamber-item';
 
 /**
- * Element palette. Atoms are added by dragging a tile into the 3D view
- * (dropped onto the horizontal y = 0 work plane) or by clicking a tile.
+ * Palette of things that can go into the chamber (atoms or molecules). They are added by dragging
+ * a tile into the 3D view (dropped onto the horizontal y = 0 work plane) or by clicking it.
+ *
+ * @param sceneCtx  scene layer of the mode; drops are ignored while it is inactive
+ * @param tiles     [{ id, name, color, html }]
+ * @param findFreeSpot  (id) → position for click-to-add, or null
+ * @param add       (id, position) → adds the item (and reports problems itself)
  */
-export function setupPalette({ listEl, viewportEl, sceneCtx, model, demo, notify }) {
-  for (const symbol of demo.elements) {
-    const el = getElement(symbol);
+export function setupPalette({ listEl, viewportEl, sceneCtx, tiles, findFreeSpot, add }) {
+  for (const { id, name, color, html } of tiles) {
     const tile = document.createElement('button');
     tile.type = 'button';
     tile.className = 'element-tile';
     tile.draggable = true;
-    tile.style.setProperty('--el-color', el.color);
-    tile.title = `${el.name} — drag into the chamber or click to add`;
-    tile.innerHTML = `
-      <span class="tile-z">${el.Z}</span>
-      <span class="tile-symbol">${el.symbol}</span>
-      <span class="tile-name">${el.name}</span>
-      <span class="tile-en">${el.electronegativity ?? '—'}</span>`;
+    tile.style.setProperty('--el-color', color);
+    tile.title = `${name} — drag into the chamber or click to add`;
+    tile.innerHTML = html;
 
     tile.addEventListener('dragstart', e => {
-      e.dataTransfer.setData(MIME, symbol);
-      e.dataTransfer.setData('text/plain', symbol);
+      e.dataTransfer.setData(MIME, id);
+      e.dataTransfer.setData('text/plain', id);
       e.dataTransfer.effectAllowed = 'copy';
       viewportEl.classList.add('drop-ready');
     });
     tile.addEventListener('dragend', () => viewportEl.classList.remove('drop-ready', 'drop-over'));
-    tile.addEventListener('click', () => add(symbol, model.findFreeSpot(symbol)));
+    tile.addEventListener('click', () => add(id, findFreeSpot(id)));
     listEl.appendChild(tile);
   }
 
   viewportEl.addEventListener('dragover', e => {
-    if (!e.dataTransfer.types.includes(MIME)) return;
+    if (!sceneCtx.active || !e.dataTransfer.types.includes(MIME)) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'copy';
     viewportEl.classList.add('drop-over');
@@ -42,20 +40,12 @@ export function setupPalette({ listEl, viewportEl, sceneCtx, model, demo, notify
     if (!viewportEl.contains(e.relatedTarget)) viewportEl.classList.remove('drop-over');
   });
   viewportEl.addEventListener('drop', e => {
-    const symbol = e.dataTransfer.getData(MIME);
+    if (!sceneCtx.active) return;
+    const id = e.dataTransfer.getData(MIME);
     viewportEl.classList.remove('drop-ready', 'drop-over');
-    if (!symbol) return;
+    if (!id) return;
     e.preventDefault();
     const hit = sceneCtx.pointOnHorizontalPlane(e.clientX, e.clientY, 0);
-    add(symbol, hit ? hit.toArray() : model.findFreeSpot(symbol));
+    add(id, hit ? hit.toArray() : findFreeSpot(id));
   });
-
-  function add(symbol, position) {
-    const atom = model.addAtom(symbol, position, { lockY: true });
-    if (!atom) {
-      notify(`The chamber holds at most ${model.maxAtoms} atoms.`);
-      return;
-    }
-    model.select(atom.id);
-  }
 }

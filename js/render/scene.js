@@ -100,6 +100,23 @@ export function createScene(container, { halfExtents }) {
   };
 }
 
+/**
+ * A view of the scene for one mode: objects added to its `scene` are only shown, and its onFrame
+ * callbacks only run, while the layer is active. Camera, renderer and chamber are shared.
+ */
+export function createLayer(sceneCtx) {
+  const group = new THREE.Group();
+  group.visible = false;
+  sceneCtx.scene.add(group);
+  return {
+    ...sceneCtx,
+    scene: group,
+    get active() { return group.visible; },
+    set active(on) { group.visible = on; },
+    onFrame: fn => sceneCtx.onFrame(dt => { if (group.visible) fn(dt); }),
+  };
+}
+
 function createChamber([hx, hy, hz]) {
   const group = new THREE.Group();
   group.name = 'chamber';

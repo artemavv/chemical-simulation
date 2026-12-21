@@ -29,7 +29,7 @@ h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color
 
 .layout {
   flex: 1; min-height: 0;
-  display: grid; grid-template-columns: 200px 1fr 300px;
+  display: grid; grid-template-columns: 300px 1fr 300px;
 }
 
 /* ---------- palette ---------- */
@@ -110,7 +110,7 @@ h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color
 
 .atom-card {
   padding: 0.8rem; border-radius: var(--radius); background: var(--bg-raised);
-  border: 1px solid var(--border); border-left: 4px solid var(--el-color);
+  border: 1px solid var(--border); border-left: 4px solid var(--el-color, var(--border));
 }
 .card-head { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.6rem; }
 .card-symbol {
@@ -209,3 +209,33 @@ h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color
 .twist-curve polyline { fill: none; stroke-width: 2; stroke-linejoin: round; }
 .twist-curve circle { stroke: var(--bg-panel); stroke-width: 2; }
 .bond-table tr.broken { opacity: 0.6; text-decoration: line-through; }
+
+/* ---------- simulation modes ---------- */
+body:not([data-mode="sigma-pi"]) [data-for="sigma-pi"],
+body:not([data-mode="hydrogen"]) [data-for="hydrogen"] { display: none; }
+.topbar { align-items: center; }
+.mode-switch { display: flex; padding: 3px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); }
+.mode-switch label { cursor: pointer; }
+.mode-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.mode-switch span { display: block; padding: 0.3rem 1rem; border-radius: 999px; font-size: 0.88rem; color: var(--muted); }
+.mode-switch span:hover { color: var(--text); }
+.mode-switch input:checked + span { background: var(--accent); color: #fff; font-weight: 600; }
+.mode-switch input:focus-visible + span { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* ---------- hydrogen bonds ---------- */
+.color-key { display: flex; flex-direction: column; gap: 0.3rem; margin-top: 1rem; }
+.color-key i { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 50%; margin-right: 0.5rem; vertical-align: -0.1rem; }
+.charge-label { font-size: 0.72rem; padding: 0; background: none; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 2px #000; }
+.charge-label.positive { color: #93c5fd; }
+.charge-label.negative { color: #fecaca; }
+.bond-count b { font-size: 1.7rem; color: #22d3ee; margin-right: 0.3rem; }
+.hydrogen-table { width: 100%; border-collapse: collapse; margin: 0.3rem 0; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.hydrogen-table th { font-weight: 500; color: var(--muted); font-size: 0.72rem; }
+.hydrogen-table th, .hydrogen-table td { text-align: right; padding: 0.15rem 0 0.15rem 0.3rem; white-space: nowrap; }
+.hydrogen-table th:first-child, .hydrogen-table td:first-child { text-align: left; padding-left: 0; }
+.analysis p { margin-bottom: 0; }
+.check { display: flex; align-items: center; gap: 0.4rem; font-size: 0.88rem; cursor: pointer; }
+.settings-group + .btn { margin-top: 0.75rem; }
+#h-card dd, .bond-count span { white-space: nowrap; }
+.palette > section { margin-top: 1.25rem; }
+.palette > section p:last-child { margin-bottom: 0; }
