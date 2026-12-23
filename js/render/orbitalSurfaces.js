@@ -501,10 +501,11 @@ export function fillGeometry(geometry, { positions, normals, indices, phases }) 
 }
 
 /** Small x/y/z axis marker in a chamber corner, colored like the p orbitals. */
-export function createAxisGizmo([hx, hy, hz], length = 1.4) {
+export function createAxisGizmo([hx, hy, hz], { length = 1.4, onFloor = false } = {}) {
   const group = new THREE.Group();
   group.name = 'axis-gizmo';
-  const origin = new THREE.Vector3(-hx + 0.4, 0.02, -hz + 0.4); // corner of the y = 0 work plane
+  // back corner of the y = 0 work plane, or front corner of the chamber floor when there is no work plane
+  const origin = onFloor ? new THREE.Vector3(-hx + 0.4, -hy + 0.02, hz - length - 0.4) : new THREE.Vector3(-hx + 0.4, 0.02, -hz + 0.4);
   [['x', [1, 0, 0]], ['y', [0, 1, 0]], ['z', [0, 0, 1]]].forEach(([axis, dir]) => {
     const color = ORBITAL_COLORS[`p${axis}`];
     const d = new THREE.Vector3(...dir);

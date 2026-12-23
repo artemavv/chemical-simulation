@@ -2,11 +2,16 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 
+/** Camera position that frames a chamber of the given size (the reference chamber is 7 × 5 × 5 Å). */
+function homePositionFor([hx]) {
+  return new THREE.Vector3(8, 6.5, 19).multiplyScalar(Math.max(1, hx / 7));
+}
+
 /**
- * Creates the renderer, camera, orbit controls and the simulation chamber.
+ * Creates the renderer, camera and orbit controls. Each mode adds its own chamber (createLayer).
  * 1 scene unit = 1 Å.
  */
-export function createScene(container, { halfExtents }) {
+export function createScene(container) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.domElement.classList.add('gl-canvas');
@@ -18,8 +23,7 @@ export function createScene(container, { halfExtents }) {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
-  const homePosition = new THREE.Vector3(8, 6.5, 19);
-  camera.position.copy(homePosition);
+  camera.position.copy(homePositionFor([7]));
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -35,8 +39,6 @@ export function createScene(container, { halfExtents }) {
   const rim = new THREE.DirectionalLight(0x88aaff, 0.8);
   rim.position.set(-8, -4, -6);
   scene.add(rim);
-
-  scene.add(createChamber(halfExtents));
 
   function resize() {
     const { clientWidth: w, clientHeight: h } = container;
@@ -71,12 +73,6 @@ export function createScene(container, { halfExtents }) {
     container,
     onFrame(fn) { frameCallbacks.add(fn); return () => frameCallbacks.delete(fn); },
 
-    resetView() {
-      camera.position.copy(homePosition);
-      controls.target.set(0, 0, 0);
-      controls.update();
-    },
-
     /** Ray from the camera through a client (pixel) position. */
     rayFromClient(clientX, clientY) {
       const rect = renderer.domElement.getBoundingClientRect();
@@ -101,23 +97,40 @@ export function createScene(container, { halfExtents }) {
 }
 
 /**
- * A view of the scene for one mode: objects added to its `scene` are only shown, and its onFrame
- * callbacks only run, while the layer is active. Camera, renderer and chamber are shared.
+ * A view of the scene for one mode, with its own chamber: objects added to its `scene` are only
+ * shown, and its onFrame callbacks only run, while the layer is active. Renderer and camera are
+ * shared; each layer remembers where the camera was when it was left and puts it back.
+ * @param workPlane  draw the y = 0 grid on which atoms are placed
  */
-export function createLayer(sceneCtx) {
+export function createLayer(sceneCtx, { halfExtents, workPlane = true }) {
+  const { camera, controls } = sceneCtx;
   const group = new THREE.Group();
   group.visible = false;
+  group.add(createChamber(halfExtents, workPlane));
   sceneCtx.scene.add(group);
+  const home = homePositionFor(halfExtents);
+  let saved = null; // camera when the layer was last left
+  const view = (position, target) => {
+    camera.position.copy(position);
+    controls.target.copy(target);
+    controls.update();
+  };
   return {
     ...sceneCtx,
     scene: group,
     get active() { return group.visible; },
-    set active(on) { group.visible = on; },
+    set active(on) {
+      if (on === group.visible) return;
+      if (!on) saved = { position: camera.position.clone(), target: controls.target.clone() };
+      group.visible = on;
+      if (on) view(saved?.position ?? home, saved?.target ?? new THREE.Vector3());
+    },
+    resetView: () => view(home, new THREE.Vector3()),
     onFrame: fn => sceneCtx.onFrame(dt => { if (group.visible) fn(dt); }),
   };
 }
 
-function createChamber([hx, hy, hz]) {
+function createChamber([hx, hy, hz], workPlane) {
   const group = new THREE.Group();
   group.name = 'chamber';
 
@@ -135,6 +148,7 @@ function createChamber([hx, hy, hz]) {
   );
   group.add(walls);
 
+  if (!workPlane) return group;
   // Work-plane grid (1 Å spacing) at y = 0: atoms are placed and dragged in this XZ plane.
   const size = hx * 2;
   const grid = new THREE.GridHelper(size, size, 0x4d6aa8, 0x2a3a60);

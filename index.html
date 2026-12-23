@@ -55,6 +55,25 @@
 
       <section id="h-card" class="atom-card"></section>
     </aside>
+    <aside class="palette" aria-label="α-helix legend" data-for="alpha-helix">
+      <h2>Legend</h2>
+      <div class="color-key small muted">
+        <span><i style="background:#909090"></i>carbon</span>
+        <span><i style="background:#3050f8"></i>nitrogen</span>
+        <span><i style="background:#ff0d0d"></i>oxygen</span>
+        <span><i style="background:#ffffff"></i>hydrogen (only N–H shown)</span>
+        <span><i style="background:#22d3ee"></i>hydrogen bond</span>
+        <span><i style="background:#a78bfa;opacity:.7"></i>backbone spiral (through Cα)</span>
+      </div>
+
+      <section class="analysis">
+        <h2>Hydrogen bonds</h2>
+        <div class="bond-count"><b id="a-count"></b> <span id="a-summary" class="small muted"></span></div>
+        <table id="a-table" class="hydrogen-table helix-table"></table>
+        <p id="a-other" class="small"></p>
+        <p class="small muted">Numbers are amino acids, counted from the N-terminus. Point at a row to find the bond.</p>
+      </section>
+    </aside>
 
     <section id="viewport" class="viewport" aria-label="Simulation chamber">
       <div class="drop-hint">Drop it into the chamber</div>
@@ -161,6 +180,44 @@
           <li><b>Drag empty space</b> — rotate view</li>
           <li><b>Right-drag</b> — pan · <b>Wheel</b> — zoom</li>
           <li><b>Del</b> — remove selected · <b>Esc</b> — deselect</li>
+        </ul>
+      </section>
+    </aside>
+
+    <aside id="alpha-panel" class="panel" data-for="alpha-helix">
+      <section>
+        <p id="a-description" class="small"></p>
+        <p class="small muted">Only the secondary structure is shown: one helix, without the folding of
+          a whole protein. Side chains are cut back to Cβ (alanine), and H atoms on carbon are left out.</p>
+        <button type="button" id="a-view" class="btn btn-small">Reset view</button>
+        <div class="btn-row a-run">
+          <button type="button" id="a-start" class="btn btn-primary">Start</button>
+        </div>
+      </section>
+
+      <section class="motion">
+        <h2>Motion</h2>
+        <label class="slider"><span class="small muted">Temperature: <output id="a-temperature-value"></output></span>
+          <input type="range" id="a-temperature" min="0" max="600" step="10"></label>
+        <div class="chips">
+          <button type="button" class="chip" data-temperature="0">0 K</button>
+          <button type="button" class="chip" data-temperature="300">300 K</button>
+          <button type="button" class="chip" data-temperature="350">350 K</button>
+          <button type="button" class="chip" data-temperature="450">450 K</button>
+        </div>
+        <p id="a-temperature-note" class="small"></p>
+        <label class="slider" title="How many simulation steps run per second. The steps have no real duration: this sets how fast you watch, not a time in picoseconds.">
+          <span class="small muted">Speed: <output id="a-speed-value"></output></span>
+          <input type="range" id="a-speed" min="-1" max="0.3" step="0.05"></label>
+        <button type="button" id="a-restore" class="btn" title="Put the chain back into the perfect α-helix">Restore helix</button>
+        <p class="small muted">An unfolded chain refolds only slowly here: this model has no water. Press Restore helix to start again.</p>
+      </section>
+
+      <section class="help small muted">
+        <h2>Controls</h2>
+        <ul>
+          <li><b>Drag</b> — rotate view</li>
+          <li><b>Right-drag</b> — pan · <b>Wheel</b> — zoom</li>
         </ul>
       </section>
     </aside>

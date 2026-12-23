@@ -1,18 +1,18 @@
 import { getDemo, listDemos } from './demos/registry.js';
 import './demos/sigmaPi.js';
 import './demos/hydrogen.js';
+import './demos/alphaHelix.js';
 import { createScene, createLayer } from './render/scene.js';
 import { createAxisGizmo } from './render/orbitalSurfaces.js';
 import { setupSigmaPi } from './modes/sigmaPi.js';
 import { setupHydrogen } from './modes/hydrogen.js';
+import { setupAlphaHelix } from './modes/alphaHelix.js';
 
-const SETUP = { 'sigma-pi': setupSigmaPi, hydrogen: setupHydrogen };
+const SETUP = { 'sigma-pi': setupSigmaPi, hydrogen: setupHydrogen, 'alpha-helix': setupAlphaHelix };
 const DEFAULT_MODE = 'sigma-pi';
 
 const viewportEl = document.getElementById('viewport');
-const { halfExtents } = getDemo(DEFAULT_MODE); // both modes use the same chamber
-const sceneCtx = createScene(viewportEl, { halfExtents });
-sceneCtx.scene.add(createAxisGizmo(halfExtents));
+const sceneCtx = createScene(viewportEl);
 
 const toastEl = document.getElementById('toast');
 let toastTimer;
@@ -23,16 +23,20 @@ function notify(message) {
   toastTimer = setTimeout(() => toastEl.classList.remove('visible'), 3000);
 }
 
-/* ---- simulation modes: each has its own chamber contents, palette and panel; set up on first use ---- */
+/* ---- simulation modes: each has its own chamber, contents, palette and panel; set up on first use ---- */
 const modes = new Map();
 const switcher = document.getElementById('mode-switch');
 
 function showMode(id) {
   if (!modes.has(id)) {
-    const layer = createLayer(sceneCtx);
-    modes.set(id, SETUP[id]({ demo: getDemo(id), sceneCtx: layer, viewportEl, notify }));
+    const demo = getDemo(id);
+    const layer = createLayer(sceneCtx, demo);
+    layer.scene.add(createAxisGizmo(demo.halfExtents, { onFloor: demo.workPlane === false }));
+    modes.set(id, SETUP[id]({ demo, sceneCtx: layer, viewportEl, notify }));
   }
-  for (const [key, mode] of modes) mode.sceneCtx.active = key === id; // a hidden mode stands still
+  // A hidden mode stands still. Leave the old mode first, so it saves its own camera view.
+  for (const [key, mode] of modes) if (key !== id) mode.sceneCtx.active = false;
+  modes.get(id).sceneCtx.active = true;
   document.body.dataset.mode = id;
   document.title = `Electron Bonds — ${getDemo(id).title}`;
   toastEl.classList.remove('visible');

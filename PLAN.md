@@ -19,9 +19,11 @@ Tests: `npm test` (Node's built-in test runner; covers the DOM-free `core/`, `ch
 index.html                 – layout + import map
 css/style.css
 vendor/                    – three.module.js, OrbitControls, CSS2DRenderer
-js/main.js                 – bootstrap: scene, mode switcher (mode kept in the address: #sigma-pi, #hydrogen)
+js/main.js                 – bootstrap: scene, mode switcher (mode kept in the address: #sigma-pi, #hydrogen, #alpha-helix)
 js/modes/sigmaPi.js        – wires up the σ/π mode (model, views, palette, panels)
 js/modes/hydrogen.js       – (H1) wires up the hydrogen-bond mode
+js/modes/alphaHelix.js     – (A1) α-helix mode: runs the simulation, temperature, live hydrogen-bond table
+js/sim/peptideSim.js       – (A2) Monte Carlo over φ/ψ at a temperature; fast builder, Kabsch overlay, bond tracker
 js/core/events.js          – tiny event emitter
 js/core/model.js           – chamber state: atoms, selection (DOM/Three-free)
 js/data/elements.js        – element data: radius, CPK color, EN, valence, configuration
@@ -36,7 +38,7 @@ js/sim/simulation.js       – (M5) Langevin dynamics (BAOAB), bond breaking, tw
 js/render/motion.js        – (M5) runs the simulation and keeps model, orbitals and labels in step
 js/ui/motionPanel.js       – (M5) temperature, speed, live angles, twist test with energy curve
 js/sim/fields.js           – (M6) uniform / point-charge / random (Ornstein–Uhlenbeck) fields
-js/render/scene.js         – renderer, camera, orbit controls, chamber
+js/render/scene.js         – renderer, camera, orbit controls; per-mode layers with their own chamber and camera view
 js/render/atomViews.js     – sphere meshes + labels synced with the model
 js/render/orbitalSurfaces.js – orbital and overlap meshes, rim-lit transparent shader, crossfades
 js/render/meshWorkers.js   – Web Worker pool (js/workers/meshWorker.js) that builds the meshes
@@ -53,6 +55,9 @@ js/ui/hydrogenPanel.js     – (H1) bond table, temperature, speed, display opti
 js/demos/registry.js       – demo registry (future: ionic, metallic, coordination)
 js/demos/hydrogen.js       – (H1) hydrogen-bond config: molecules, example mixtures, texts
 js/demos/sigmaPi.js        – stage-1 demo config: elements, presets, texts
+js/chem/peptide.js         – (A1) poly-alanine from internal coordinates, helix axis, backbone hydrogen bonds
+js/render/helixViews.js    – (A1) moving ball-and-stick chain, Cα spiral tube, dashed hydrogen bonds, residue numbers
+js/demos/alphaHelix.js     – (A1) α-helix config: residues, chamber, texts
 tests/                     – node --test unit tests
 ```
 
@@ -74,6 +79,8 @@ Placement rule: the mouse only places/drags atoms in the horizontal XZ plane (`C
 | M6 | External fields | Random field, placeable ± charges, uniform field, polarization, field arrows | |
 | M7 | Polish | Presets menu, legend, tooltips, help overlay, performance pass | |
 | H1 | Hydrogen-bond mode | Mode switcher; H₂O and NH₃ molecules, hydrogen bonds shown as they form and break (branch `hydrogen-bonds`) | ✅ |
+| A1 | α-helix mode | Poly-alanine α-helix (secondary structure only) with its i → i + 4 backbone hydrogen bonds; no placing | ✅ |
+| A2 | Helix temperature | Thermal motion at a chosen temperature: ends fray, the helix unwinds when heated; speed, Pause, Restore helix | ✅ |
 
 M4 completes the stage-1 goal ("choose atoms, place them, click Start, see what happens").
 
@@ -167,6 +174,36 @@ M4 completes the stage-1 goal ("choose atoms, place them, click Start, see what 
   the group in the middle without affecting relative motion.
 - **Limits**: no proton transfer (no NH₄⁺/OH⁻), no polarization, ammonia does not invert, at most
   16 molecules in an empty chamber, so melting and boiling points are not those of the bulk liquids.
+
+## α-helix mode (A1)
+
+- **Structure**: 11 alanines built from internal coordinates (Engh & Huber bond lengths and angles,
+  φ = −57°, ψ = −47°, ω = 180°), NH₃⁺ / COO⁻ ends, Cβ placed for L-amino acids. Result (tested):
+  3.62 residues per turn, 1.56 Å rise, Cα radius 2.28 Å, right-handed. H atoms on carbon are left out.
+- **Hydrogen bonds** are found from the positions (H···O ≤ 2.5 Å, N–H···O ≥ 120°), not listed by
+  hand: exactly C=O(i) ··· H–N(i + 4), H···O 2.11 Å, N···O 3.09 Å, 165°. A β-strand gives none (tested).
+- **No placing**: no palette, no dragging; the camera turns. The helix starts along x; the chamber is
+  22 × 10 × 10 Å without the work-plane grid. Each mode has its own chamber and remembers its
+  camera view. Pointing at a row of the bond table highlights that bond and its two residues.
+- **Temperature (A2)**: Metropolis Monte Carlo over the backbone dihedrals (bond lengths and angles
+  fixed) at the slider temperature; 15 000 trial moves per second at speed ×1 (≈ 8 ms per frame at
+  60 fps), speed slider ×0.1–×2 (capped at 2 keyframes = 500 moves per frame). Monte Carlo steps have no real
+  duration, so speed is shown as a factor, not in ps per second. Energy: Ramachandran wells
+  (α, β, PPII, and a pass between α and β so the barrier is ≈ 10 kJ/mol; forbidden regions
+  ≈ 21 kJ/mol), hydrogen bonds from the positions (9 kJ/mol each, smooth in distance and angle,
+  any pair ≥ 3 residues apart), steric repulsion for residues ≥ 2 apart, stiff chamber walls. The
+  coil wells are wider than the α well, so the unfolded chain wins at high temperature by entropy.
+  Measured (3 seeds): helix bonds of 7 — 100 K: 7, 300 K: ≈ 5 (ends fray), 350 K: ≈ 1, 400 K +: < 1.
+  After each frame the chain is overlaid on the previous frame (Kabsch), so it never turns or drifts
+  as a whole. Slow motion: the simulation runs in keyframes of 250 moves (one frame at ×1, 60 fps)
+  and the atoms are drawn easing from one keyframe to the next, each keyframe lasting 1/speed frames;
+  a 50 ms smoothing (in simulation time) softens the jumps. So ×0.14 replays the ×1 picture about 7×
+  slower (measured: mean atom speed 13.4 Å/s at ×1, 2.1 Å/s at ×0.14). Hydrogen bonds and the table
+  use the drawn positions, so a bond appears exactly when the atoms meet on screen.
+  Bonds shown with hysteresis (appear at strength 0.5, vanish below 0.15).
+- **Limits**: no water, so hydrogen-bond energies are effective values and an unfolded chain refolds
+  only slowly (Restore helix resets it); Monte Carlo has no real time scale; no tertiary structure,
+  side chains beyond Cβ.
 
 ## Answer to the "Questions" section of AGENTS.md
 
