@@ -12,6 +12,7 @@ export const sigmaPiDemo = {
   maxAtoms: 12,
   halfExtents: [7, 5, 5],
   presets: [],
+  startPreset: 'hcn', // chamber contents when the mode opens: H, C, N (one σ bond, then σ + 2π)
 };
 
 /**

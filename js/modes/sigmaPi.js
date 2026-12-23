@@ -57,5 +57,9 @@ export function setupSigmaPi({ demo, sceneCtx, viewportEl, notify }) {
   });
   setupPanel({ root, model, settings, session, sceneCtx, demo });
   setupMotionPanel({ root, motion, model, session, notify });
+
+  // The chamber does not open empty: the student can press Start right away.
+  const start = demo.presets.find(p => p.id === demo.startPreset);
+  for (const a of start?.atoms ?? []) model.addAtom(a.symbol, a.position, { lockY: true });
   return { model, settings, session, sequence, motion, sceneCtx, atomViews, orbitals };
 }
