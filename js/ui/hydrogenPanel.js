@@ -148,6 +148,11 @@ export function setupHydrogenPanel({ root, captionEl, model, settings, motion, s
   model.on('changed', () => { showSummary(); showCaption(); });
   model.on('selection-changed', showCard);
 
+  // the colour key lists lone pairs only while they are drawn
+  const showLoneKey = () => { $side('#h-key-lone').hidden = !settings.get('showLonePairs'); };
+  settings.on('changed', ({ key }) => key === 'showLonePairs' && showLoneKey());
+  showLoneKey();
+
   speed.value = Math.log10(motion.speed);
   showSpeed();
   showSummary();

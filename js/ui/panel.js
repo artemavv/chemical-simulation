@@ -197,7 +197,7 @@ export function bindSettings(root, settings) {
 
 function renderLegend(el, settings, bonded = false) {
   const overlap = [[ORBITAL_COLORS.sigmaOverlap, 'σ overlap'], [ORBITAL_COLORS.piOverlap, 'π overlap']];
-  const items = bonded && settings.get('bondsOnly')
+  const items = settings.get('bondsOnly')
     ? overlap
     : settings.get('colorMode') === 'phase'
     ? [[ORBITAL_COLORS.phasePositive, 'ψ > 0'], [ORBITAL_COLORS.phaseNegative, 'ψ < 0'], ...(bonded ? overlap : [])]

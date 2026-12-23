@@ -15,7 +15,7 @@ import { setupHydrogenPanel } from '../ui/hydrogenPanel.js';
 export function setupHydrogen({ demo, sceneCtx, viewportEl, notify }) {
   const model = new MoleculeModel({ halfExtents: demo.halfExtents, maxMolecules: demo.maxMolecules });
   const settings = new DisplaySettings({
-    showLonePairs: true, showOverlap: true, showSigma: false, showCharges: true, showSymbols: false, showLengths: false,
+    showLonePairs: false, showOverlap: true, showSigma: false, showCharges: true, showSymbols: false, showLengths: false,
   });
   const shared = {
     uPhaseMode: { value: 0 }, uOpacity: { value: settings.get('opacity') },

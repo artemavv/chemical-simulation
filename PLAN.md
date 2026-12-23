@@ -9,7 +9,7 @@
 | UI language | English only in stage 1 (no i18n layer yet) |
 | Target devices | Desktop only (mouse + keyboard) |
 
-Run locally: `npm run serve` (or `python3 -m http.server 8000`) and open <http://localhost:8000>.
+Run locally: `npm run serve` (or `python3 serve.py 8000`; it disables browser caching so a reload always runs the latest code) and open <http://localhost:8000>.
 ES modules do not load from `file://`, so a static server is required.
 Tests: `npm test` (Node's built-in test runner; covers the DOM-free `core/`, `chem/`, `sim/` modules).
 
@@ -86,7 +86,7 @@ M4 completes the stage-1 goal ("choose atoms, place them, click Start, see what 
   extracted by surface nets in Web Workers, built once per shape in a canonical orientation and
   rotated into place. Shading is semi-transparent "glass": faint face-on, strong rim at the
   silhouette, so the boundary is clear and inner orbitals stay visible. Opacity encodes occupancy
-  (2 e⁻ full, 1 e⁻ ~⅔, empty faint). Colors: s cyan, pₓ/pᵧ/p_z red/green/blue (matches the axis
+  (2 e⁻ full, 1 e⁻ ~⅔; empty orbitals are never drawn). Colors: s cyan, pₓ/pᵧ/p_z red/green/blue (matches the axis
   gizmo), inner shell grey; optional phase coloring (ψ > 0 blue, ψ < 0 orange).
 - **Orbitals in the molecule** (`chem/bondedOrbitals.js`): spⁿ hybrids a·s + b·p(dir) along the
   σ domains of the geometry frame (bonds, lone pairs, unpaired electrons), pure p for π bonds

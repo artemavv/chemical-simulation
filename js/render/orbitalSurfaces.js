@@ -25,8 +25,8 @@ export const ORBITAL_COLORS = {
   phaseNegative: '#ff6b4a',
 };
 
-/** Opacity by occupancy: a full orbital (2 e⁻) is clearest, an empty one a faint ghost. */
-const OCCUPANCY_ALPHA = [0.3, 0.65, 1];
+/** Opacity by occupancy: a full orbital (2 e⁻) is clearest. Empty orbitals are never shown. */
+const OCCUPANCY_ALPHA = [0, 0.65, 1];
 
 const vertexShader = /* glsl */ `
   attribute float phase;
@@ -188,9 +188,6 @@ export class OrbitalSurfaces {
       entry.bonded = orbitals.map(orb => this.#makeItem(entry.group, orb, this.fades.bonded));
       for (const item of entry.atomic) item.mesh.material.uniforms.uFade = this.fades.atomic;
     }
-    // Atoms left without bonds: their orbitals fade out with all the others when only bonds are shown.
-    for (const [id, entry] of this.#atoms) entry.unbonded = !orbitalsByAtom.has(id);
-    this.#applyVisibility();
   }
 
   clearBonded() {
@@ -202,11 +199,6 @@ export class OrbitalSurfaces {
         mesh.material.dispose();
       }
       entry.bonded = null;
-      for (const item of entry.atomic) item.mesh.material.uniforms.uFade = this.fades.static;
-    }
-    for (const entry of this.#atoms.values()) {
-      if (!entry.unbonded) continue;
-      entry.unbonded = false;
       for (const item of entry.atomic) item.mesh.material.uniforms.uFade = this.fades.static;
     }
     this.orbitalsByAtom = null;
@@ -412,8 +404,8 @@ export class OrbitalSurfaces {
     const s = this.settings;
     if (mesh.material.uniforms.uFade.value <= 0.001) return false;
     if (!s.get('showOrbitals')) return false;
-    if (orb.role && s.get('bondsOnly')) return false; // in-molecule orbital: only the overlap volumes show
-    if (orb.electrons === 0 && !s.get('showEmpty')) return false;
+    if (s.get('bondsOnly')) return false; // no orbitals at all: only the σ / π overlap volumes show
+    if (orb.electrons === 0) return false; // unused (empty) orbitals are always hidden
     if (orb.shell === 'core') return s.get('showCore');
     if (orb.kind === 's') return s.get('showS');
     if (orb.kind === 'p') return s.get('showP');
@@ -437,11 +429,8 @@ export class OrbitalSurfaces {
   }
 
   #applyVisibility() {
-    const unbondedFade = this.settings.get('bondsOnly') ? this.fades.atomic : this.fades.static;
-    for (const { atomic, bonded, unbonded } of this.#atoms.values()) {
-      if (unbonded) for (const item of atomic) item.mesh.material.uniforms.uFade = unbondedFade;
+    for (const { atomic, bonded } of this.#atoms.values())
       for (const item of [...atomic, ...(bonded ?? [])]) item.mesh.visible = this.#isVisible(item);
-    }
     const show = this.settings.get('showOrbitals');
     for (const { mesh } of this.#overlaps) {
       if (mesh) mesh.visible = show && mesh.material.uniforms.uFade.value * mesh.material.uniforms.uAlpha.value > 0.001;
