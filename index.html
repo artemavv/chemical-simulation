@@ -35,13 +35,17 @@
       <section id="atom-card" class="atom-card"></section>
     </aside>
     <aside class="palette" aria-label="Molecule palette" data-for="hydrogen">
-      <h2>Molecules</h2>
+      <h2>Molecules and ions</h2>
       <p class="muted small">Drag into the chamber or click to add.</p>
       <div id="molecule-list" class="palette-list"></div>
       <div class="color-key small muted">
         <span><i style="background:#ff0d0d"></i>oxygen, δ−</span>
         <span><i style="background:#3050f8"></i>nitrogen, δ−</span>
         <span><i style="background:#ffffff"></i>hydrogen, δ+</span>
+        <span><i style="background:#ab5cf2"></i>sodium ion, Na⁺</span>
+        <span><i style="background:#3dff00"></i>calcium ion, Ca²⁺</span>
+        <span><i style="background:radial-gradient(#ff3b3b,transparent 70%)"></i>glow: field of a positive ion</span>
+        <span><i style="background:#ff7a7a;clip-path:polygon(0 35%,50% 35%,50% 0,100% 50%,50% 100%,50% 65%,0 65%);border-radius:0"></i>arrow: pull of the ion on oxygen</span>
         <span id="h-key-lone"><i style="background:#cbd5e1;opacity:.6"></i>lone pair</span>
         <span><i style="background:#22d3ee"></i>hydrogen bond</span>
       </div>
@@ -55,7 +59,7 @@
 
       <section id="h-card" class="atom-card"></section>
     </aside>
-    <aside class="palette" aria-label="α-helix legend" data-for="alpha-helix">
+    <aside class="palette" aria-label="Protein structure legend" data-for="proteins">
       <h2>Legend</h2>
       <div class="color-key small muted">
         <span><i style="background:#909090"></i>carbon</span>
@@ -63,7 +67,8 @@
         <span><i style="background:#ff0d0d"></i>oxygen</span>
         <span><i style="background:#ffffff"></i>hydrogen (only N–H shown)</span>
         <span><i style="background:#22d3ee"></i>hydrogen bond</span>
-        <span><i style="background:#a78bfa;opacity:.7"></i>backbone spiral (through Cα)</span>
+        <span><i style="background:#a78bfa;opacity:.7"></i><span id="a-trace-label"></span></span>
+        <span id="a-loop-key" hidden><i style="background:#94a3b8;opacity:.7"></i>loop joining two strands (not built)</span>
       </div>
 
       <section class="analysis">
@@ -71,14 +76,42 @@
         <div class="bond-count"><b id="a-count"></b> <span id="a-summary" class="small muted"></span></div>
         <table id="a-table" class="hydrogen-table helix-table"></table>
         <p id="a-other" class="small"></p>
-        <p class="small muted">Numbers are amino acids, counted from the N-terminus. Point at a row to find the bond.</p>
+        <p id="a-table-note" class="small muted"></p>
       </section>
+    </aside>
+
+    <aside class="palette" aria-label="Dissolving legend and readings" data-for="dissolving">
+      <h2>Legend</h2>
+      <div class="color-key small muted">
+        <span id="d-ion-key"></span>
+        <span><i style="background:#ff0d0d"></i>oxygen of water, δ−</span>
+        <span><i style="background:#ffffff"></i>hydrogen of water, δ+</span>
+        <span><i style="background:#cbd5e1;height:2px;vertical-align:.2rem;border-radius:0"></i>+ and − ion touching</span>
+      </div>
+
+      <section class="analysis">
+        <h2>Ions</h2>
+        <div class="bond-count"><b id="d-count"></b> <span id="d-summary" class="small muted"></span></div>
+        <div id="d-bar" class="share-bar"><i class="free"></i><i class="pair"></i><i class="crystal"></i></div>
+        <div class="color-key share-key small muted">
+          <span><i class="free"></i>free: touches no opposite ion</span>
+          <span><i class="pair"></i>pair of one + and one − ion</span>
+          <span><i class="crystal"></i>still in a larger piece</span>
+        </div>
+        <table id="d-table" class="hydrogen-table"></table>
+      </section>
+
+      <section id="d-card" class="atom-card"></section>
     </aside>
 
     <section id="viewport" class="viewport" aria-label="Simulation chamber">
       <div class="drop-hint">Drop it into the chamber</div>
       <div id="stage-caption" class="stage-caption" hidden aria-live="polite" data-for="sigma-pi"></div>
       <div id="hydrogen-caption" class="stage-caption" hidden aria-live="polite" data-for="hydrogen">
+        <div class="caption-title"></div>
+        <div class="caption-text"></div>
+      </div>
+      <div id="dissolving-caption" class="stage-caption" aria-live="polite" data-for="dissolving">
         <div class="caption-title"></div>
         <div class="caption-text"></div>
       </div>
@@ -184,11 +217,13 @@
       </section>
     </aside>
 
-    <aside id="alpha-panel" class="panel" data-for="alpha-helix">
+    <aside id="alpha-panel" class="panel" data-for="proteins">
       <section>
+        <fieldset id="a-structure" class="radio-group">
+          <legend class="small muted">Structure</legend>
+        </fieldset>
         <p id="a-description" class="small"></p>
-        <p class="small muted">Only the secondary structure is shown: one helix, without the folding of
-          a whole protein. Side chains are cut back to Cβ (alanine), and H atoms on carbon are left out.</p>
+        <p id="a-note" class="small muted"></p>
         <button type="button" id="a-view" class="btn btn-small">Reset view</button>
         <div class="btn-row a-run">
           <button type="button" id="a-start" class="btn btn-primary">Start</button>
@@ -209,8 +244,8 @@
         <label class="slider" title="How many simulation steps run per second. The steps have no real duration: this sets how fast you watch, not a time in picoseconds.">
           <span class="small muted">Speed: <output id="a-speed-value"></output></span>
           <input type="range" id="a-speed" min="-1" max="0.3" step="0.05"></label>
-        <button type="button" id="a-restore" class="btn" title="Put the chain back into the perfect α-helix">Restore helix</button>
-        <p class="small muted">An unfolded chain refolds only slowly here: this model has no water. Press Restore helix to start again.</p>
+        <button type="button" id="a-restore" class="btn" title="Put the chain back into its perfect shape">Restore helix</button>
+        <p class="small muted">An unfolded chain refolds only slowly here: this model has no water. Press Restore to start again.</p>
       </section>
 
       <section class="help small muted">
@@ -218,6 +253,59 @@
         <ul>
           <li><b>Drag</b> — rotate view</li>
           <li><b>Right-drag</b> — pan · <b>Wheel</b> — zoom</li>
+        </ul>
+      </section>
+    </aside>
+
+    <aside id="dissolving-panel" class="panel" data-for="dissolving">
+      <section>
+        <fieldset id="d-compound" class="radio-group">
+          <legend class="small muted">Compound</legend>
+        </fieldset>
+        <p id="d-description" class="small"></p>
+        <div class="btn-row">
+          <button type="button" id="d-start" class="btn btn-primary" disabled>Start</button>
+          <button type="button" id="d-restart" class="btn">New crystal</button>
+        </div>
+      </section>
+
+      <section class="motion">
+        <h2>Motion</h2>
+        <label class="slider"><span class="small muted">Temperature: <output id="d-temperature-value"></output></span>
+          <input type="range" id="d-temperature" min="275" max="370" step="5"></label>
+        <div class="chips">
+          <button type="button" class="chip" data-temperature="275">275 K</button>
+          <button type="button" class="chip" data-temperature="300">300 K</button>
+          <button type="button" class="chip" data-temperature="335">335 K</button>
+          <button type="button" class="chip" data-temperature="370">370 K</button>
+        </div>
+        <label class="slider" title="1 ps = 10⁻¹² s">
+          <span class="small muted">Slow motion: <output id="d-speed-value"></output></span>
+          <input type="range" id="d-speed" min="-1" max="0.48" step="0.02"></label>
+      </section>
+
+      <section>
+        <h2>Display</h2>
+        <div class="settings-group">
+          <fieldset class="radio-group">
+            <legend class="small muted">Water molecules</legend>
+            <label><input type="radio" name="d-water" data-setting="water" value="shell"> Highlight those around ions</label>
+            <label><input type="radio" name="d-water" data-setting="water" value="only"> Only those around ions</label>
+            <label><input type="radio" name="d-water" data-setting="water" value="all"> All alike</label>
+          </fieldset>
+          <label class="check"><input type="checkbox" data-setting="showLabels"> Ion charges</label>
+        </div>
+        <button type="button" id="d-view" class="btn btn-small">Reset view</button>
+      </section>
+
+      <p id="d-note" class="small muted"></p>
+
+      <section class="help small muted">
+        <h2>Controls</h2>
+        <ul>
+          <li><b>Click an ion</b> — show only its water shell</li>
+          <li><b>Drag</b> — rotate view · <b>Right-drag</b> — pan</li>
+          <li><b>Wheel</b> — zoom · <b>Esc</b> — deselect</li>
         </ul>
       </section>
     </aside>

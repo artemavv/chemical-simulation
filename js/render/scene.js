@@ -106,9 +106,10 @@ export function createLayer(sceneCtx, { halfExtents, workPlane = true }) {
   const { camera, controls } = sceneCtx;
   const group = new THREE.Group();
   group.visible = false;
-  group.add(createChamber(halfExtents, workPlane));
+  let chamber = createChamber(halfExtents, workPlane);
+  group.add(chamber);
   sceneCtx.scene.add(group);
-  const home = homePositionFor(halfExtents);
+  let home = homePositionFor(halfExtents);
   let saved = null; // camera when the layer was last left
   const view = (position, target) => {
     camera.position.copy(position);
@@ -126,6 +127,14 @@ export function createLayer(sceneCtx, { halfExtents, workPlane = true }) {
       if (on) view(saved?.position ?? home, saved?.target ?? new THREE.Vector3());
     },
     resetView: () => view(home, new THREE.Vector3()),
+    /** Replaces the chamber with one of another size (and the home view with one that frames it). */
+    setChamber(size) {
+      group.remove(chamber);
+      chamber.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
+      chamber = createChamber(size, workPlane);
+      group.add(chamber);
+      home = homePositionFor(size);
+    },
     onFrame: fn => sceneCtx.onFrame(dt => { if (group.visible) fn(dt); }),
   };
 }

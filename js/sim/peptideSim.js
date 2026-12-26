@@ -33,15 +33,15 @@ export const RAMACHANDRAN = {
   ],
 };
 export const HBOND_ENERGY = 9;        // kJ/mol for a perfect N–H···O bond (effective: no water in the model)
-const HB_R = [2.0, 2.6];              // full strength below, none above (H···O, Å)
+export const HB_R = [2.0, 2.6];       // full strength below, none above (H···O, Å)
 const HB_ANGLE = [110, 150];          // none below, full above (N–H···O, °)
-const STERIC_K = 40;                  // kJ/(mol·Å²)
-const WALL_K = 200;                   // kJ/(mol·Å²)
-const WALL_MARGIN = 0.5;              // Å: atom centres are pushed back this far from the chamber walls
+export const STERIC_K = 40;           // kJ/(mol·Å²)
+export const WALL_K = 200;            // kJ/(mol·Å²)
+export const WALL_MARGIN = 0.5;       // Å: atom centres are pushed back this far from the chamber walls
 /** Closest allowed approach (Å) of two atoms of residues ≥ 2 apart, by element pair. */
-const CONTACT = { CC: 3.0, CN: 2.9, CO: 2.8, NN: 2.8, NO: 2.6, OO: 2.7, CH: 2.3, HN: 2.2, HO: 1.75, HH: 1.8 };
+export const CONTACT = { CC: 3.0, CN: 2.9, CO: 2.8, NN: 2.8, NO: 2.6, OO: 2.7, CH: 2.3, HN: 2.2, HO: 1.75, HH: 1.8 };
 
-const wrap = a => ((((a + 180) % 360) + 360) % 360) - 180;
+export const wrap = a => ((((a + 180) % 360) + 360) % 360) - 180;
 const switchDown = (x, [a, b]) => (x <= a ? 1 : x >= b ? 0 : 0.5 * (1 + Math.cos((Math.PI * (x - a)) / (b - a))));
 
 /** Ramachandran energy of one residue. */

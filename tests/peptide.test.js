@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPeptide, alignAlongX, helixAxis, backboneHydrogenBonds, dihedral, placeAtom, BACKBONE, ALPHA_HELIX } from '../js/chem/peptide.js';
-import { alphaHelixDemo } from '../js/demos/alphaHelix.js';
+import { alphaHelixStructure as alphaHelixDemo } from '../js/demos/proteins.js';
 import { angleDeg, distance, sub } from '../js/chem/vec.js';
 
 const near = (a, b, tolerance, message) => assert.ok(Math.abs(a - b) <= tolerance, `${message ?? ''} ${a} ≉ ${b} ± ${tolerance}`);

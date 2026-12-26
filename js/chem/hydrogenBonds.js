@@ -13,6 +13,30 @@ import { angleDeg, distance, sub } from './vec.js';
 export const FORM = { distance: 2.5, angle: 140 };   // H···Y in Å, X–H···Y in degrees
 export const BREAK = { distance: 2.9, angle: 115 };
 
+/** Longest ion–O or ion–N distance (Å) that counts as the ion's first shell. */
+export const SHELL_RADIUS = 3.2;
+
+/** Molecules around an ion whose O or N atom touches it: { count, length: mean distance or null }. */
+export function ionShell(ion, molecules) {
+  const lengths = molecules.filter(m => !getMolecule(m.species).isIon)
+    .map(m => distance(ion.position, atomPositions(m)[0])).filter(d => d <= SHELL_RADIUS);
+  return { count: lengths.length, length: lengths.length ? lengths.reduce((s, d) => s + d, 0) / lengths.length : null };
+}
+
+/** Ion–O distance (Å) below which an O atom counts as being near the ion. */
+export const ION_VICINITY = 4;
+
+/** O atoms near a positive ion: [{ key, from: O position, to: ion position, length }], one entry per ion. */
+export function oxygensNearIons(molecules) {
+  const ions = molecules.filter(m => getMolecule(m.species).charge > 0);
+  if (ions.length === 0) return [];
+  return molecules.filter(m => getMolecule(m.species).heavy === 'O').flatMap(m => {
+    const from = atomPositions(m)[0];
+    return ions.map(ion => ({ key: `${m.id}>${ion.id}`, from, to: ion.position, length: distance(from, ion.position) }))
+      .filter(p => p.length < ION_VICINITY);
+  });
+}
+
 export class HydrogenBonds {
   /** Current bonds: { key, donor, h, acceptor (ids; h = atom index), type, length, angle, energy, from, to, since } */
   bonds = [];

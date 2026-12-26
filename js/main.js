@@ -1,14 +1,17 @@
 import { getDemo, listDemos } from './demos/registry.js';
 import './demos/sigmaPi.js';
 import './demos/hydrogen.js';
-import './demos/alphaHelix.js';
+import './demos/proteins.js';
+import './demos/dissolving.js';
 import { createScene, createLayer } from './render/scene.js';
 import { createAxisGizmo } from './render/orbitalSurfaces.js';
 import { setupSigmaPi } from './modes/sigmaPi.js';
 import { setupHydrogen } from './modes/hydrogen.js';
-import { setupAlphaHelix } from './modes/alphaHelix.js';
+import { setupProteins } from './modes/proteins.js';
+import { setupDissolving } from './modes/dissolving.js';
 
-const SETUP = { 'sigma-pi': setupSigmaPi, hydrogen: setupHydrogen, 'alpha-helix': setupAlphaHelix };
+const SETUP = { 'sigma-pi': setupSigmaPi, hydrogen: setupHydrogen, proteins: setupProteins, dissolving: setupDissolving };
+const RENAMED = { 'alpha-helix': 'proteins' }; // old addresses still work
 const DEFAULT_MODE = 'sigma-pi';
 
 const viewportEl = document.getElementById('viewport');
@@ -31,7 +34,16 @@ function showMode(id) {
   if (!modes.has(id)) {
     const demo = getDemo(id);
     const layer = createLayer(sceneCtx, demo);
-    layer.scene.add(createAxisGizmo(demo.halfExtents, { onFloor: demo.workPlane === false }));
+    const gizmo = size => createAxisGizmo(size, { onFloor: demo.workPlane === false });
+    let axes = gizmo(demo.halfExtents);
+    layer.scene.add(axes);
+    const setChamber = layer.setChamber;
+    layer.setChamber = size => { // a mode may change its chamber: the axes move along
+      setChamber(size);
+      layer.scene.remove(axes);
+      axes.traverse(o => o.element?.remove()); // axis labels are DOM elements: the label renderer leaves them behind
+      layer.scene.add((axes = gizmo(size)));
+    };
     modes.set(id, SETUP[id]({ demo, sceneCtx: layer, viewportEl, notify }));
   }
   // A hidden mode stands still. Leave the old mode first, so it saves its own camera view.
@@ -54,7 +66,7 @@ for (const demo of listDemos()) {
 
 /** The mode is kept in the address (#hydrogen), so it can be linked to and survives a reload. */
 const modeFromAddress = () => {
-  const id = location.hash.slice(1);
+  const id = RENAMED[location.hash.slice(1)] ?? location.hash.slice(1);
   return id in SETUP ? id : DEFAULT_MODE;
 };
 window.addEventListener('hashchange', () => showMode(modeFromAddress()));

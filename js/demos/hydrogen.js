@@ -11,8 +11,9 @@ export const hydrogenDemo = {
   description:
     'In O–H and N–H bonds the shared electrons sit closer to O or N, which leaves the H atom slightly ' +
     'positive (δ+). It is attracted to a lone pair of O or N on a neighbouring molecule: a hydrogen bond. ' +
-    'Add water and ammonia molecules, then press Start.',
-  molecules: ['H2O', 'NH3'],
+    'Ions attract the same lone pairs even more strongly, by their full charge. ' +
+    'Add water, ammonia, Na⁺ or Ca²⁺, then press Start.',
+  molecules: ['H2O', 'NH3', 'Na', 'Ca'],
   maxMolecules: 16,
   halfExtents: [7, 5, 5],
   startTemperature: 150,
@@ -25,6 +26,7 @@ export const hydrogenDemo = {
     P('water-12', '12 × H₂O', 'a hydrogen-bond network', 200, crowd(12, 'H2O')),
     P('ammonia-12', '12 × NH₃', 'few lone pairs, few bonds', 200, crowd(12, 'NH3')),
     P('mixed-12', '6 × H₂O + 6 × NH₃', 'ammonia in water', 200, crowd(12, 'H2O', 'NH3')),
+    P('hydrated-ca', 'Hydrated Ca ion', 'Ca²⁺ in a shell of water', 300, [at('Ca', 0, 0), ...crowd(14, 'H2O')]),
   ],
 };
 

@@ -19,11 +19,12 @@ Tests: `npm test` (Node's built-in test runner; covers the DOM-free `core/`, `ch
 index.html                 – layout + import map
 css/style.css
 vendor/                    – three.module.js, OrbitControls, CSS2DRenderer
-js/main.js                 – bootstrap: scene, mode switcher (mode kept in the address: #sigma-pi, #hydrogen, #alpha-helix)
+js/main.js                 – bootstrap: scene, mode switcher (mode kept in the address: #sigma-pi, #hydrogen, #proteins, #dissolving; old #alpha-helix links open #proteins)
 js/modes/sigmaPi.js        – wires up the σ/π mode (model, views, palette, panels)
 js/modes/hydrogen.js       – (H1) wires up the hydrogen-bond mode
-js/modes/alphaHelix.js     – (A1) α-helix mode: runs the simulation, temperature, live hydrogen-bond table
+js/modes/proteins.js       – (A1, P1) Protein structures mode: structure choice (α-helix, parallel / antiparallel β-sheet), runs the simulation, temperature, live hydrogen-bond table
 js/sim/peptideSim.js       – (A2) Monte Carlo over φ/ψ at a temperature; fast builder, Kabsch overlay, bond tracker
+js/sim/sheetSim.js         – (P1) β-sheets: several strands, φ/ψ + whole-strand moves, ideal sheet built by refinement, loop tethers
 js/core/events.js          – tiny event emitter
 js/core/model.js           – chamber state: atoms, selection (DOM/Three-free)
 js/data/elements.js        – element data: radius, CPK color, EN, valence, configuration
@@ -46,18 +47,25 @@ js/render/fieldViz.js      – (M6) field arrows / lines
 js/ui/palette.js           – element palette, drag-n-drop + click-to-add
 js/ui/interaction.js       – picking, dragging atoms, keyboard shortcuts
 js/ui/panel.js             – buttons, toggles, info card
-js/data/molecules.js       – (H1) rigid H₂O and NH₃: geometry, charges on H atoms and lone pairs
+js/data/molecules.js       – (H1) rigid H₂O and NH₃, Na⁺ and Ca²⁺ ions: geometry, charges on H atoms and lone pairs
 js/core/moleculeModel.js   – (H1) molecules in the chamber (add, move, turn, remove, select)
 js/sim/rigidBodies.js      – (H1) rigid-body Langevin dynamics, Coulomb + Lennard-Jones forces
 js/chem/hydrogenBonds.js   – (H1) finds hydrogen bonds from the positions, with hysteresis
 js/render/moleculeViews.js, hydrogenBondViews.js, moleculeMotion.js – (H1) drawing and running
 js/ui/hydrogenPanel.js     – (H1) bond table, temperature, speed, display options, hints
+js/demos/dissolving.js     – (D1) Dissolving config: the compounds, chamber and texts
+js/modes/dissolving.js     – (D1) Dissolving mode: compound choice, keyframes from the worker, readings
+js/data/salts.js           – (D1) ion and water parameters, crystal blocks
+js/sim/saltWater.js        – (D1) molecular dynamics of ions + ≈ 130 rigid water molecules on flat arrays
+js/workers/saltWorker.js   – (D1) runs that simulation off the main thread
+js/chem/hydration.js       – (D1) which ions are free, paired or still in the crystal; water shells
+js/render/saltWaterViews.js – (D1) instanced water, ions, contact lines, selection
 js/demos/registry.js       – demo registry (future: ionic, metallic, coordination)
 js/demos/hydrogen.js       – (H1) hydrogen-bond config: molecules, example mixtures, texts
 js/demos/sigmaPi.js        – stage-1 demo config: elements, presets, texts
 js/chem/peptide.js         – (A1) poly-alanine from internal coordinates, helix axis, backbone hydrogen bonds
-js/render/helixViews.js    – (A1) moving ball-and-stick chain, Cα spiral tube, dashed hydrogen bonds, residue numbers
-js/demos/alphaHelix.js     – (A1) α-helix config: residues, chamber, texts
+js/render/peptideViews.js  – (A1, P1) moving ball-and-stick chains, Cα tube per chain (arrowheads for strands), loop lines, dashed hydrogen bonds, residue labels
+js/demos/proteins.js       – (P1) Protein structures config: the three structures, their chambers and texts
 tests/                     – node --test unit tests
 ```
 
@@ -81,6 +89,8 @@ Placement rule: the mouse only places/drags atoms in the horizontal XZ plane (`C
 | H1 | Hydrogen-bond mode | Mode switcher; H₂O and NH₃ molecules, hydrogen bonds shown as they form and break (branch `hydrogen-bonds`) | ✅ |
 | A1 | α-helix mode | Poly-alanine α-helix (secondary structure only) with its i → i + 4 backbone hydrogen bonds; no placing | ✅ |
 | A2 | Helix temperature | Thermal motion at a chosen temperature: ends fray, the helix unwinds when heated; speed, Pause, Restore helix | ✅ |
+| D1 | Dissolving ionic compounds | NaCl, KCl, CaCl₂ and (almost insoluble) AgCl crystals in water: ions leave the crystal and gather water shells | ✅ |
+| P1 | Protein structures | The α-helix mode becomes "Protein structures": α-helix, parallel and antiparallel β-sheet, same controls | ✅ |
 
 M4 completes the stage-1 goal ("choose atoms, place them, click Start, see what happens").
 
@@ -162,6 +172,15 @@ M4 completes the stage-1 goal ("choose atoms, place them, click Start, see what 
   O/N; bonds form because δ+ hydrogen is drawn to a lone pair. Water is the published TIP5P model.
   Ammonia is built the same way with parameters chosen here. Best pair energies (kJ/mol): O–H···N
   −30, O–H···O −28, N–H···O −15, N–H···N −14.
+- **Ions**: Na⁺ and Ca²⁺ are single charged Lennard-Jones spheres (no rotation, no H atoms, no lone
+  pairs). They are not hydrogen-bonded: their charge attracts the lone pairs of O/N. Sizes chosen
+  here so that ion–O ≈ 2.4 Å; Na⁺ then holds 5–6 water molecules and Ca²⁺ 7–8 (tested). The example
+  "Hydrated Ca ion" is Ca²⁺ + 14 H₂O at 300 K. No counter-ions, so several ions repel each other.
+  A faint glow shows each ion's field (E ∝ q/r²): it ends at equal field strength, so it is √2 times
+  wider for Ca²⁺. It shows the bare ion's field, without the screening by the water around it.
+  Small light-red arrows point from O atoms to an ion closer than 4 Å (`render/ionArrowViews.js`);
+  they show direction only, not the strength of the force.
+  Charge colours (labels and glow): red = positive, blue = negative; atoms keep their CPK colours.
 - **Why rigid**: hydrogen bonds live for picoseconds, O–H vibrations for femtoseconds. 1 fs steps,
   0.16 ps shown per second by default (slider 0.1–3 ps); 16 molecules cost ≈ 75 ms of computing per ps.
 - **Detection**: H···Y ≤ 2.5 Å and X–H···Y ≥ 140° to count as formed; a formed bond lasts up to
@@ -204,6 +223,55 @@ M4 completes the stage-1 goal ("choose atoms, place them, click Start, see what 
 - **Limits**: no water, so hydrogen-bond energies are effective values and an unfolded chain refolds
   only slowly (Restore helix resets it); Monte Carlo has no real time scale; no tertiary structure,
   side chains beyond Cβ.
+
+## Protein structures mode (P1)
+
+- **Page**: the α-helix tab became "Protein structures" (#proteins). A Structure choice in the panel
+  switches between α-helix, β-sheet parallel and β-sheet antiparallel; the controls (Start/Pause,
+  temperature, speed, Restore, Reset view, bond table) are those of the α-helix and act on the
+  structure shown. Each structure has its own chamber (helix 22 × 10 × 10 Å, sheets 24 × 17 × 12 Å)
+  and keeps its state when another is shown; switching resets the view.
+- **Sheets**: three strands A, B, C of five alanines (φ/ψ −139°/135° antiparallel, −119°/113°
+  parallel), lying along x side by side along y, so the sheet faces the viewer and side chains point
+  ± z. The ideal sheet is built, not typed in: each strand is laid next to the previous one (turned
+  end over end if antiparallel), its offset and gap scanned, then refined by small random turns and
+  shifts until its hydrogen bonds are best. Result (tested): 8 bonds each, H···O 1.8–2.0 Å,
+  N–H···O > 150°; antiparallel facing pairs bonded both ways (narrow pairs) alternating with
+  unbonded ones; parallel: each amino acid's N–H and C=O reach two consecutive residues of its neighbour.
+  The bond table lists the bonds of this ideal sheet, by strand pair.
+- **Loops**: the turns that join strands in a protein are not built. Each is a tether between the
+  Cα atoms it joins (end of one strand, start of the next): free up to its ideal length + 1 Å
+  (hairpin, antiparallel) or + 2 Å (crossover, parallel; ≈ 16 Å), 20 kJ/(mol·Å²) beyond. Drawn as
+  thin grey curves.
+- **Monte Carlo**: same energy as the helix, plus whole-strand turns and shifts (70 % φ/ψ moves,
+  15 % turns, 15 % shifts, step sizes adapted to ≈ 40 % acceptance each). A φ/ψ move rebuilds the
+  strand and overlays it on its old place (Kabsch). Only the terms of the moving strand are
+  recomputed (cached intra-strand and strand-pair energies): 250 moves ≈ 4 ms. After each keyframe
+  the whole sheet is overlaid on where it was, unless that would push atoms into the walls.
+- **Calibration**: with the helix's 9 kJ/mol per hydrogen bond (and without tethers) the strands
+  fall apart below room temperature, as separate peptides would. Sheet hydrogen bonds are
+  12 kJ/mol: an effective value that also stands in for side-chain packing and the rest of the
+  protein. Measured (4 seeds, sheet bonds of 8): antiparallel 300 K ≈ 7.6, 350 K ≈ 5.6, 400 K ≈ 0.6;
+  parallel 300 K ≈ 5.9, 350 K ≈ 3.1, 400 K ≈ 0. So the antiparallel sheet is the more stable, as in real proteins.
+
+## Dissolving mode (D1)
+
+- **Model**: 15–18 ions and ≈ 130 rigid SPC/E water molecules, all charges interacting (no cut-off),
+  soft walls, Langevin thermostat. Na⁺, K⁺, Cl⁻: Joung–Cheatham parameters; Ca²⁺, Ag⁺ chosen here.
+  Nothing in the simulation "knows" about dissolving. H atoms weigh 3 amu (taken from O), which
+  allows 4 fs steps without changing the equilibrium; energy drift is negligible (tested).
+- **Time scale**: real crystals need nanoseconds or more. The forces between ions are scaled
+  (`attraction` in `data/salts.js`): 0.92 for NaCl and KCl, 0.78 for CaCl₂, so these mostly dissolve
+  within ≈ 15–60 ps at 300 K; at full strength a NaCl block of this size had lost no ion after 10 ps.
+  AgCl has 1.15, standing in for its partly covalent bonds, and stays whole. So the order of
+  events and the water shells are meaningful; rates and solubilities are not.
+- **Water shells** at 300 K (measured): Na⁺ ≈ 6 at 2.5 Å, K⁺ ≈ 8 at 2.9 Å, Ca²⁺ ≈ 7–8 at 2.45 Å, Cl⁻ ≈ 6–7 at 3.25 Å.
+- **Running**: ≈ 0.2 s of computing per ps, in a worker. It sends a keyframe every 20 fs; the page
+  keeps a few in advance and draws straight-line motion between them. Default 1 ps per second.
+- **Drawing**: ions at 60 % of their ionic radius; water in the first shell of an ion is bright, the
+  rest small and dark so that the crystal stays visible. Clicking an ion shows only its own shell.
+- **Limits**: tiny crystal and little water, so a finished solution is very concentrated and ions
+  meet again; no evaporation; ions cannot be placed by hand.
 
 ## Answer to the "Questions" section of AGENTS.md
 

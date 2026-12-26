@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { buildPeptide } from '../js/chem/peptide.js';
 import { PeptideSimulation, HydrogenBondTracker, buildPositions, bestRotation, ramachandranEnergy, isHelical } from '../js/sim/peptideSim.js';
 import { mulberry32 } from '../js/chem/orbitals.js';
-import { alphaHelixDemo } from '../js/demos/alphaHelix.js';
+import { alphaHelixStructure as alphaHelixDemo } from '../js/demos/proteins.js';
 
 const near = (a, b, tolerance, message) => assert.ok(Math.abs(a - b) <= tolerance, `${message ?? ''} ${a} ≉ ${b} ± ${tolerance}`);
 const N = alphaHelixDemo.residues, HALF = alphaHelixDemo.halfExtents;

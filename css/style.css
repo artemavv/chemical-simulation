@@ -213,7 +213,8 @@ h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color
 /* ---------- simulation modes ---------- */
 body:not([data-mode="sigma-pi"]) [data-for="sigma-pi"],
 body:not([data-mode="hydrogen"]) [data-for="hydrogen"],
-body:not([data-mode="alpha-helix"]) [data-for="alpha-helix"] { display: none; }
+body:not([data-mode="proteins"]) [data-for="proteins"],
+body:not([data-mode="dissolving"]) [data-for="dissolving"] { display: none; }
 .topbar { align-items: center; }
 .mode-switch { display: flex; padding: 3px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); }
 .mode-switch label { cursor: pointer; }
@@ -227,8 +228,8 @@ body:not([data-mode="alpha-helix"]) [data-for="alpha-helix"] { display: none; }
 .color-key { display: flex; flex-direction: column; gap: 0.3rem; margin-top: 1rem; }
 .color-key i { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 50%; margin-right: 0.5rem; vertical-align: -0.1rem; }
 .charge-label { font-size: 0.72rem; padding: 0; background: none; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 2px #000; }
-.charge-label.positive { color: #93c5fd; }
-.charge-label.negative { color: #fecaca; }
+.charge-label.positive { color: #ff8a8a; }
+.charge-label.negative { color: #93c5fd; }
 .bond-count b { font-size: 1.7rem; color: #22d3ee; margin-right: 0.3rem; }
 .hydrogen-table { width: 100%; border-collapse: collapse; margin: 0.3rem 0; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .hydrogen-table th { font-weight: 500; color: var(--muted); font-size: 0.72rem; }
@@ -253,3 +254,11 @@ body:not([data-mode="alpha-helix"]) [data-for="alpha-helix"] { display: none; }
 .helix-table tr.broken td.state { color: var(--muted); }
 #a-other:empty { display: none; }
 .a-run { margin-top: 0.75rem; }
+
+/* ---------- dissolving ---------- */
+.share-bar { display: flex; height: 0.6rem; margin: 0.5rem 0; border-radius: 999px; overflow: hidden; background: var(--bg); }
+.share-bar i { transition: width 0.25s; }
+.share-bar .free, .share-key .free { background: #34d399; }
+.share-bar .pair, .share-key .pair { background: #fbbf24; }
+.share-bar .crystal, .share-key .crystal { background: #94a3b8; }
+.color-key.share-key { margin: 0 0 0.6rem; }

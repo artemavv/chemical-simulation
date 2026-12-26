@@ -11,32 +11,44 @@ const TRACE_RADIUS = 0.22;     // tube along the Cα spiral
 const DASH_RADIUS = 0.05;
 const DASHES = 5;
 const DASH_SHARE = 0.55;       // dash / (dash + gap)
+const ARROW_RADIUS = 0.6;      // cone at the C-terminal end of a strand
+const ARROW_LENGTH = 1.3;
+const LINK_RADIUS = 0.07;      // loops between strands (not built, only hinted)
 export const TRACE_COLOR = '#a78bfa';
+export const LINK_COLOR = '#94a3b8';
 export const HIGHLIGHT_COLOR = '#facc15';
 const Y = new THREE.Vector3(0, 1, 0);
 
 /**
- * Draws a peptide chain whose atoms move (see sim/peptideSim.js): ball-and-stick atoms, a
- * translucent tube along the Cα atoms that shows the spiral, dashed hydrogen bonds and residue
- * numbers. Call update() with new positions and the current hydrogen bonds.
- * One residue pair can be highlighted (its bond turns yellow, the others dim).
+ * Draws peptide chains whose atoms move (see sim/peptideSim.js, sim/sheetSim.js): ball-and-stick
+ * atoms, a translucent tube along the Cα atoms of each chain (the spiral of a helix; for β-strands
+ * with an arrowhead at the C-terminus), dashed hydrogen bonds, residue labels and, for a sheet, thin
+ * lines for the loops that would join the strands. Call update() with new positions and the
+ * current hydrogen bonds. One residue pair can be highlighted (its bond turns yellow, the others dim).
+ *
+ * Atoms may carry `chain` (default 0) and `label` (default: the residue number).
  */
-export class HelixViews {
+export class PeptideViews {
   #atoms = [];               // meshes, in topology order
   #sticks = [];              // { mesh, i, j }
-  #trace;
-  #ca;                       // atom indices of Cα, by residue − 1
-  #cb;
-  #labels = new Map();       // residue → { label, element }
+  #chains = [];              // { ca: atom indices of Cα in order, cb, trace, arrow }
+  #links = [];               // { mesh, link }
+  #arrows;
+  #labels = new Map();       // residue → { label, element, ca, cb, chain, index }
   #bonds = new Map();        // hydrogen-bond key → { group, dashes, material, bond }
   #highlight = null;         // { acceptorResidue, donorResidue } or null
   #positions = null;
 
-  constructor({ sceneCtx, topology }) {
+  /**
+   * @param arrows  draw an arrowhead at the C-terminal end of each chain (β-strands)
+   * @param links   loops between chains: { atoms: [i, j], kind: 'hairpin' | 'crossover' }
+   */
+  constructor({ sceneCtx, topology, arrows = false, links = [] }) {
     this.group = new THREE.Group();
-    this.group.name = 'alpha-helix';
+    this.group.name = 'peptide';
     sceneCtx.scene.add(this.group);
     const { atoms, bonds } = topology;
+    this.#arrows = arrows;
 
     const materials = new Map();
     const solid = symbol => {
@@ -57,26 +69,44 @@ export class HelixViews {
       this.#sticks.push({ mesh, i, j });
     }
 
-    this.#ca = atoms.flatMap((a, k) => (a.name === 'CA' ? [k] : []));
-    this.#cb = atoms.flatMap((a, k) => (a.name === 'CB' ? [k] : []));
-    this.#trace = new THREE.Mesh(
-      new THREE.BufferGeometry(),
-      new THREE.MeshStandardMaterial({ color: TRACE_COLOR, roughness: 0.6, transparent: true, opacity: 0.35, depthWrite: false }),
-    );
-    this.#trace.renderOrder = 1;
-    this.group.add(this.#trace);
+    const traceMaterial = new THREE.MeshStandardMaterial({ color: TRACE_COLOR, roughness: 0.6, transparent: true, opacity: 0.35, depthWrite: false });
+    const arrowGeometry = new THREE.ConeGeometry(ARROW_RADIUS, ARROW_LENGTH, 24);
+    const chainCount = Math.max(...atoms.map(a => a.chain ?? 0)) + 1;
+    for (let c = 0; c < chainCount; c++) {
+      const of = name => atoms.flatMap((a, k) => (a.name === name && (a.chain ?? 0) === c ? [k] : []));
+      const trace = new THREE.Mesh(new THREE.BufferGeometry(), traceMaterial);
+      trace.renderOrder = 1;
+      this.group.add(trace);
+      let arrow = null;
+      if (arrows) {
+        arrow = new THREE.Mesh(arrowGeometry, traceMaterial);
+        arrow.renderOrder = 1;
+        this.group.add(arrow);
+      }
+      this.#chains.push({ ca: of('CA'), cb: of('CB'), trace, arrow });
+    }
+
+    const linkMaterial = new THREE.MeshStandardMaterial({ color: LINK_COLOR, roughness: 0.7, transparent: true, opacity: 0.55, depthWrite: false });
+    for (const link of links) {
+      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), linkMaterial);
+      this.group.add(mesh);
+      this.#links.push({ mesh, link });
+    }
 
     this.dash = new THREE.CylinderGeometry(DASH_RADIUS, DASH_RADIUS, 1, 8);
 
-    this.#ca.forEach((k, index) => {
+    this.#chains.forEach(({ ca, cb }, chain) => ca.forEach((k, index) => {
       const element = document.createElement('div');
       element.className = 'atom-label residue-label';
-      element.textContent = index + 1;
+      element.textContent = atoms[k].label ?? atoms[k].residue;
       const label = new CSS2DObject(element);
       this.group.add(label);
-      this.#labels.set(index + 1, { label, element });
-    });
+      this.#labels.set(atoms[k].residue, { label, element, ca: k, cb: cb[index], chain, index });
+    }));
   }
+
+  /** Shows or hides everything this draws. */
+  set visible(on) { this.group.visible = on; }
 
   /**
    * @param positions  [x, y, z] per atom
@@ -88,17 +118,32 @@ export class HelixViews {
     this.#atoms.forEach((mesh, k) => mesh.position.set(...positions[k]));
     for (const { mesh, i, j } of this.#sticks) place(mesh, v(i), v(j));
 
-    const ca = this.#ca.map(v);
-    this.#trace.geometry.dispose();
-    this.#trace.geometry = new THREE.TubeGeometry(new ChainCurve(ca), ca.length * 16, TRACE_RADIUS, 10, false);
-
-    // residue numbers just outside the chain, next to each Cα
-    ca.forEach((p, index) => {
-      const outward = index > 0 && index < ca.length - 1
-        ? p.clone().sub(ca[index - 1].clone().add(ca[index + 1]).multiplyScalar(0.5))
-        : v(this.#cb[index]).sub(p);
-      this.#labels.get(index + 1).label.position.copy(p).addScaledVector(outward.normalize(), 0.9).add(new THREE.Vector3(0, 0.35, 0));
+    const traces = this.#chains.map(({ ca: indices, trace, arrow }) => {
+      const ca = indices.map(v);
+      trace.geometry.dispose();
+      trace.geometry = new THREE.TubeGeometry(new ChainCurve(ca), ca.length * 16, TRACE_RADIUS, 10, false);
+      if (arrow) { // just past the last Cα, along the strand (Cα two back: the zigzag cancels)
+        const n = ca.length, along = ca[n - 1].clone().sub(ca[Math.max(0, n - 3)]).normalize();
+        arrow.position.copy(ca[n - 1]).addScaledVector(along, ARROW_LENGTH / 2);
+        arrow.quaternion.setFromUnitVectors(Y, along);
+      }
+      return ca;
     });
+
+    // residue labels next to each Cα: outside the spiral of a helix; on the side-chain side of a strand,
+    // so they stay clear of the hydrogen bonds between strands
+    for (const { label, ca, cb, chain, index } of this.#labels.values()) {
+      const trace = traces[chain], p = trace[index];
+      const outward = !this.#arrows && index > 0 && index < trace.length - 1
+        ? p.clone().sub(trace[index - 1].clone().add(trace[index + 1]).multiplyScalar(0.5))
+        : v(cb).sub(v(ca));
+      label.position.copy(p).addScaledVector(outward.normalize(), 0.9).add(new THREE.Vector3(0, 0.35, 0));
+    }
+
+    for (const { mesh, link } of this.#links) {
+      mesh.geometry.dispose();
+      mesh.geometry = new THREE.TubeGeometry(this.#loopCurve(link, traces), 32, LINK_RADIUS, 6, false);
+    }
 
     // hydrogen bonds: create new ones, drop broken ones, move the rest
     const seen = new Set();
@@ -125,6 +170,23 @@ export class HelixViews {
       view.material.dispose();
       this.#bonds.delete(key);
     }
+  }
+
+  /**
+   * A loop between the Cα atoms of a link, as a smooth curve: a hairpin bulges out past the strand
+   * ends; a crossover arches in front of the sheet from one end of it to the other.
+   */
+  #loopCurve({ atoms: [i, j], chains: [c, d], kind }, traces) {
+    const p = new THREE.Vector3(...this.#positions[i]), q = new THREE.Vector3(...this.#positions[j]);
+    const a = traces[c], b = traces[d];
+    const along = a[a.length - 1].clone().sub(a[0]).normalize();                 // first strand, N → C
+    const centre = t => t.reduce((s, x) => s.add(x), new THREE.Vector3()).divideScalar(t.length);
+    const across = centre(b).sub(centre(a));
+    const normal = along.clone().cross(across).normalize();
+    if (kind === 'hairpin')
+      return new THREE.CubicBezierCurve3(p, p.clone().addScaledVector(along, 2.2), q.clone().addScaledVector(along, 2.2), q);
+    return new THREE.CubicBezierCurve3(p, p.clone().addScaledVector(along, 2.5).addScaledVector(normal, 6),
+      q.clone().addScaledVector(along, -2.5).addScaledVector(normal, 6), q);
   }
 
   /** Highlights the bond C=O(acceptorResidue) ··· H–N(donorResidue) and its residues; null: none. */

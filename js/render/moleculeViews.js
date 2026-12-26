@@ -8,7 +8,12 @@ import { sigmaClip } from '../chem/orbitalMeshes.js';
 import { normalize, scale, sub } from '../chem/vec.js';
 import { ORBITAL_COLORS, createOrbitalMaterial, fillGeometry } from './orbitalSurfaces.js';
 
-const HEAVY_RADIUS = 0.34;     // Å, ball-and-stick sizes
+export const HEAVY_RADIUS = 0.34;     // Å, ball-and-stick sizes
+export const ION_RADIUS = 0.5;
+/** Å: where the glow of a +1 ion ends. E ∝ q/r², so the same field strength is reached at √q times this. */
+const FIELD_RADIUS = 2.6;
+const FIELD_OPACITY = 0.4;     // at the centre of the glow
+const FIELD_COLOR = { positive: '#ff3b3b', negative: '#3b82ff' }; // same convention as .charge-label in style.css
 const H_RADIUS = 0.22;
 const STICK_RADIUS = 0.075;
 const PICK_RADIUS = 0.95;      // invisible sphere that makes a molecule easy to grab
@@ -24,16 +29,49 @@ export function sp3Orbital(symbol, dir = [0, 0, 1]) {
 export const hydrogenOrbital = () => ({ n: 1, zeff: slaterZeff('H', 1), s: 1, p: [0, 0, 0] });
 
 /**
+ * Glow around an ion for its electric field: brightest at the ion, gone at the sphere's edge. `b` is
+ * how far the line of sight passes from the centre (0 … 1 = edge); the glow falls off as 1/b²,
+ * flattened near the centre.
+ */
+const createFieldMaterial = color => new THREE.ShaderMaterial({
+  uniforms: { uColor: { value: new THREE.Color(color) }, uOpacity: { value: FIELD_OPACITY } },
+  vertexShader: `
+    varying vec3 vNormal, vView;
+    void main() {
+      vec4 p = modelViewMatrix * vec4(position, 1.0);
+      vNormal = normalMatrix * normal;
+      vView = -p.xyz;
+      gl_Position = projectionMatrix * p;
+    }`,
+  fragmentShader: `
+    uniform vec3 uColor;
+    uniform float uOpacity;
+    varying vec3 vNormal, vView;
+    void main() {
+      float c = dot(normalize(vNormal), normalize(vView));
+      float b2 = clamp(1.0 - c * c, 0.0, 1.0);
+      const float CORE = 0.15;
+      float glow = CORE / (b2 + CORE) * (1.0 - b2);
+      gl_FragColor = vec4(uColor, uOpacity * glow);
+      #include <colorspace_fragment>
+    }`,
+  // The far side of the sphere: atoms are drawn in front of the glow and keep their colours.
+  side: THREE.BackSide, transparent: true, depthWrite: false,
+});
+
+/**
  * Draws the molecules of a MoleculeModel: ball-and-stick, lone pairs (boundary surfaces), σ-bond
- * overlap volumes and δ+ / δ− labels. Molecules are rigid, so each species' surfaces are built once
+ * overlap volumes and δ+ / δ− labels; ions are single spheres labelled with their charge,
+ * inside a faint glow that stands for their electric field. Molecules are rigid, so each species' surfaces are built once
  * (in a worker) and every molecule just carries them along.
  */
 export class MoleculeViews {
   #views = new Map();       // id → { group, pick, halo, materials, lone, sigma, labels }
   #species = new Map();     // species id → { lone: BufferGeometry, sigma: BufferGeometry[] }
-  #spheres = { heavy: new THREE.SphereGeometry(HEAVY_RADIUS, 32, 24), h: new THREE.SphereGeometry(H_RADIUS, 24, 18) };
+  #spheres = { heavy: new THREE.SphereGeometry(HEAVY_RADIUS, 32, 24), ion: new THREE.SphereGeometry(ION_RADIUS, 32, 24), h: new THREE.SphereGeometry(H_RADIUS, 24, 18) };
   #stick = new THREE.CylinderGeometry(STICK_RADIUS, STICK_RADIUS, 1, 14);
   #pickSphere = new THREE.SphereGeometry(PICK_RADIUS, 12, 8);
+  #fieldSphere = new THREE.SphereGeometry(FIELD_RADIUS, 48, 32);
   #haloSphere = new THREE.SphereGeometry(1.25, 28, 20);
   #hoverId = null;
 
@@ -62,7 +100,12 @@ export class MoleculeViews {
   #surfaces(speciesId) {
     let entry = this.#species.get(speciesId);
     if (entry) return entry;
-    const { heavy, atoms } = getMolecule(speciesId);
+    const { heavy, atoms, isIon } = getMolecule(speciesId);
+    if (isIon) { // a bare sphere: no lone pairs or σ bonds to draw
+      entry = { lone: null, sigma: [] };
+      this.#species.set(speciesId, entry);
+      return entry;
+    }
     const build = (type, args) => {
       const geometry = new THREE.BufferGeometry();
       this.workers.run(type, args).then(r => r && fillGeometry(geometry, r)).catch(error => console.error('molecule surface failed', error));
@@ -87,12 +130,12 @@ export class MoleculeViews {
     const own = material => { materials.push(material); return material; };
     const heavyPosition = new THREE.Vector3(...species.atoms[0].position);
 
-    const solid = symbol => own(new THREE.MeshStandardMaterial({ color: getElement(symbol).color, roughness: 0.35, metalness: 0.05 }));
-    const heavyMaterial = solid(species.heavy), hMaterial = solid('H');
+    const solid = color => own(new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.05 }));
+    const heavyMaterial = solid(species.color), hMaterial = solid(getElement('H').color);
     const stickMaterial = own(new THREE.MeshStandardMaterial({ color: 0xb8c2d8, roughness: 0.5 }));
     const labels = [];
     species.atoms.forEach((atom, k) => {
-      const mesh = new THREE.Mesh(k ? this.#spheres.h : this.#spheres.heavy, k ? hMaterial : heavyMaterial);
+      const mesh = new THREE.Mesh(k ? this.#spheres.h : species.isIon ? this.#spheres.ion : this.#spheres.heavy, k ? hMaterial : heavyMaterial);
       mesh.position.set(...atom.position);
       group.add(mesh);
       if (k) {
@@ -104,11 +147,11 @@ export class MoleculeViews {
         group.add(stick);
       }
       const el = document.createElement('div');
-      el.className = `atom-label charge-label ${k ? 'positive' : 'negative'}`;
+      el.className = `atom-label charge-label ${k || species.isIon ? 'positive' : 'negative'}`;
       const label = new CSS2DObject(el);
       label.center.set(0.5, 0.5);
       label.position.copy(mesh.position);
-      label.userData = { symbol: atom.symbol, charge: k ? 'δ+' : 'δ−' };
+      label.userData = { symbol: atom.symbol, charge: k ? 'δ+' : 'δ−', ion: species.isIon ? species.formula : null };
       group.add(label);
       labels.push(label);
     });
@@ -127,6 +170,12 @@ export class MoleculeViews {
       return mesh;
     });
     const sigma = surfaces.sigma.map(g => surface(g, { color: ORBITAL_COLORS.sigmaOverlap, baseAlpha: 0.2, rimAlpha: 0.6 }));
+
+    if (species.isIon) {
+      const field = new THREE.Mesh(this.#fieldSphere, own(createFieldMaterial(species.charge > 0 ? FIELD_COLOR.positive : FIELD_COLOR.negative)));
+      field.scale.setScalar(Math.sqrt(Math.abs(species.charge)));
+      group.add(field);
+    }
 
     const halo = new THREE.Mesh(this.#haloSphere, own(new THREE.MeshBasicMaterial({ color: 0x7fb2ff, transparent: true, opacity: 0.16, side: THREE.BackSide, depthWrite: false })));
     const pick = new THREE.Mesh(this.#pickSphere, own(new THREE.MeshBasicMaterial()));
@@ -169,9 +218,9 @@ export class MoleculeViews {
       for (const mesh of lone) mesh.visible = s.get('showLonePairs');
       for (const mesh of sigma) mesh.visible = s.get('showSigma');
       for (const label of labels) {
-        const { symbol, charge } = label.userData;
+        const { symbol, charge, ion } = label.userData;
         label.visible = symbols || charges;
-        label.element.textContent = [symbols && symbol, charges && charge].filter(Boolean).join(' ');
+        label.element.textContent = ion ?? [symbols && symbol, charges && charge].filter(Boolean).join(' ');
       }
     }
   }

@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { MOLECULES, getMolecule } from '../js/data/molecules.js';
 import { MoleculeModel, MIN_DISTANCE, atomPositions } from '../js/core/moleculeModel.js';
 import { RigidSimulation, pairEnergy, randomRotation, toWorld } from '../js/sim/rigidBodies.js';
-import { HydrogenBonds, FORM, BREAK } from '../js/chem/hydrogenBonds.js';
+import { HydrogenBonds, ionShell, oxygensNearIons, ION_VICINITY, FORM, BREAK } from '../js/chem/hydrogenBonds.js';
 import { angleDeg, distance, sub, cross, add, scale } from '../js/chem/vec.js';
+import { hydrogenDemo } from '../js/demos/hydrogen.js';
 import { mulberry32, slaterZeff } from '../js/chem/orbitals.js';
 import { buildIntersectionMesh } from '../js/chem/orbitalMeshes.js';
 
@@ -241,4 +242,72 @@ test('molecules stay around the middle of the chamber', () => {
     sum += Math.hypot(...[0, 1, 2].map(i => (model.molecules[0].position[i] + model.molecules[1].position[i]) / 2));
   }
   assert.ok(sum / 100 < 1.5, `mean distance from the centre ${sum / 100}`);
+});
+
+test('every pair of species has finite energy and forces that match its gradient, ions included', () => {
+  const ids = Object.keys(MOLECULES), h = 1e-5;
+  for (const a of ids) for (const b of ids) {
+    const { model, sim } = chamber([a, b], { at: [[-1.5, 0, 0], [1.4, 0, 0.5]] });
+    const bodies = model.molecules;
+    const { force } = sim.evaluate(bodies);
+    for (let k = 0; k < 3; k++) {
+      const at = d => { bodies[1].position[k] += d; const e = sim.evaluate(bodies).energy; bodies[1].position[k] -= d; return e; };
+      near((at(-h) - at(h)) / (2 * h), force[1][k], 1e-2, `${a}–${b}`);
+    }
+  }
+});
+
+test('ions gather a realistic shell of water, O atoms inwards, and take part in no hydrogen bond', () => {
+  for (const [id, least, most] of [['Na', 4.5, 6.6], ['Ca', 6.5, 8.6]]) {
+    const { model, sim } = chamber([id, ...Array(14).fill('H2O')], { seed: 2, temperature: 300, at: [[0, 0, 0]] });
+    const [ion, ...waters] = model.molecules;
+    const hb = new HydrogenBonds();
+    sim.advance(5000);
+    let count = 0, length = 0;
+    for (let k = 0; k < 50; k++) {
+      sim.advance(100);
+      hb.update(model.molecules, sim.time);
+      const shell = ionShell(ion, model.molecules);
+      count += shell.count / 50;
+      length += shell.length / 50;
+      assert.deepEqual(hb.countOf(ion.id), { donated: 0, accepted: 0 });
+    }
+    assert.ok(count > least && count < most, `${id}: ${count} molecules`);
+    near(length, 2.42, 0.12, id);
+    assert.ok(hb.bonds.length > 0, 'water molecules still bond to each other');
+    for (const w of waters) {
+      const [o, ...hs] = atomPositions(w).map(p => distance(p, ion.position));
+      if (o < 2.8) assert.ok(hs.every(d => d > o), `${id}: O faces the ion`);
+    }
+  }
+});
+
+test('an ion alone moves at the right temperature and comes to rest at 0 K', () => {
+  const { sim } = chamber(['Ca', 'Na'], { seed: 3, temperature: 300 });
+  sim.advance(3000);
+  let sum = 0;
+  for (let k = 0; k < 2000; k++) { sim.advance(50); sum += sim.kineticTemperature(); }
+  near(sum / 2000, 300, 40);
+  const cold = chamber(['Na', 'H2O'], { seed: 3 });
+  cold.sim.advance(60000);
+  assert.ok(cold.sim.atRest());
+});
+
+test('every example fits into the chamber', () => {
+  for (const p of hydrogenDemo.presets) {
+    const { model } = chamber([]);
+    for (const { species, position } of p.molecules) assert.ok(model.add(species, position ?? model.findFreeSpot()), p.id);
+  }
+});
+
+test('only O atoms in the vicinity of an ion get an arrow towards it', () => {
+  const { model } = chamber(['Ca', 'H2O', 'H2O', 'NH3'], { at: [[0, 0, 0], [2.8, 0, 0], [5.6, 0, 0], [-2.8, 0, 0]] });
+  const [ion, near1] = model.molecules;
+  const pairs = oxygensNearIons(model.molecules);
+  assert.deepEqual(pairs.map(p => p.key), [`${near1.id}>${ion.id}`]);
+  assert.deepEqual(pairs[0].from, atomPositions(near1)[0]);
+  assert.deepEqual(pairs[0].to, ion.position);
+  assert.ok(pairs[0].length < ION_VICINITY);
+  model.remove(ion.id);
+  assert.deepEqual(oxygensNearIons(model.molecules), []);
 });

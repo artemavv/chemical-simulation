@@ -1,5 +1,5 @@
 /**
- * Molecular dynamics of rigid molecules (water, ammonia) that attract each other through their
+ * Molecular dynamics of rigid molecules (water, ammonia) and ions (Na⁺, Ca²⁺) that attract each other through their
  * partial charges. DOM-free. Nothing here knows about hydrogen bonds: they form by themselves,
  * because the positive H atoms are drawn to the negative lone pairs of other molecules.
  *
@@ -156,6 +156,7 @@ export class RigidSimulation {
   #drift(b, dt) {
     const { inertia: I } = getMolecule(b.species);
     for (let k = 0; k < 3; k++) b.position[k] += dt * b.velocity[k];
+    if (!I[0]) return; // an ion is a point: nothing to rotate
     const turn = (k, h) => rotateAbout(b, k, (h * b.spin[k]) / I[k]);
     turn(0, dt / 2); turn(1, dt / 2); turn(2, dt); turn(1, dt / 2); turn(0, dt / 2);
   }
@@ -187,15 +188,15 @@ export class RigidSimulation {
   kineticEnergy() {
     return this.getBodies().reduce((sum, b) => {
       const { mass, inertia } = getMolecule(b.species);
-      for (let k = 0; k < 3; k++) sum += 0.5 * mass * b.velocity[k] ** 2 + (0.5 * b.spin[k] ** 2) / inertia[k];
+      for (let k = 0; k < 3; k++) sum += 0.5 * mass * b.velocity[k] ** 2 + (inertia[k] ? (0.5 * b.spin[k] ** 2) / inertia[k] : 0);
       return sum;
     }, 0);
   }
 
-  /** Temperature of the current motion (6 degrees of freedom per molecule; fluctuates strongly). */
+  /** Temperature of the current motion (6 degrees of freedom per molecule, 3 per ion; fluctuates strongly). */
   kineticTemperature() {
-    const n = this.getBodies().length;
-    return n ? this.kineticEnergy() / (3 * n * GAS_CONSTANT) : 0;
+    const freedom = this.getBodies().reduce((sum, b) => sum + (getMolecule(b.species).isIon ? 3 : 6), 0);
+    return freedom ? (2 * this.kineticEnergy()) / (freedom * GAS_CONSTANT) : 0;
   }
 
   /** At 0 K once everything has settled: nothing left to compute. */

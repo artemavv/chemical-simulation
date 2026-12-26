@@ -1,11 +1,14 @@
 /**
- * Rigid molecules of the hydrogen-bond demo: geometry and intermolecular interaction sites.
+ * Rigid molecules and ions of the hydrogen-bond demo: geometry and intermolecular interaction sites.
  *
  * Water is the published TIP5P model (Mahoney & Jorgensen 2000): positive charges on the H atoms,
  * negative charges where the two lone pairs are, and a Lennard-Jones sphere on O. Ammonia is built
  * the same way, with one lone pair; its charges were chosen here so that the pair energies come out
  * in the right order (tests/hydrogenBonds.test.js):
  * O–H···N ≥ O–H···O > N–H···O ≈ N–H···N.
+ *
+ * An ion is a single charged Lennard-Jones sphere: no H atoms, no lone pairs, nothing to rotate. Its
+ * size towards O and N was chosen here to give the measured ion–O distances in water (≈ 2.4 Å).
  *
  * Body frame: origin = centre of mass, +z = from the heavy atom towards the H side (so lone pairs
  * point to −z). Its axes are the principal axes of inertia. Lengths Å, charges e, masses amu,
@@ -42,7 +45,7 @@ function molecule({ id, formula, name, heavy, bondLength, angle, hAzimuths, lone
   const lonePairs = lone.azimuths.map(a => at(lone.distance, Math.sin(lone.polar * DEG), -Math.cos(lone.polar * DEG), a));
   const inertia = [0, 1, 2].map(k => atoms.reduce((sum, { position: p, mass: m }) => sum + m * (p[(k + 1) % 3] ** 2 + p[(k + 2) % 3] ** 2), 0));
   return Object.freeze({
-    id, formula, name, heavy, bondLength, angle, atoms, lonePairs, inertia, mass, facts,
+    id, formula, name, heavy, color: getElement(heavy).color, bondLength, angle, atoms, lonePairs, inertia, mass, facts,
     /** Unit vectors from the heavy atom towards each lone pair. */
     lonePairDirections: lonePairs.map(p => { const d = [p[0], p[1], p[2] + shift]; const l = Math.hypot(...d); return d.map(v => v / l); }),
     /** Point charges: H atoms first (same order as atoms[1…]), then lone pairs. */
@@ -50,6 +53,16 @@ function molecule({ id, formula, name, heavy, bondLength, angle, hAzimuths, lone
       ...atoms.slice(1).map(a => ({ q: chargeH, position: a.position })),
       ...lonePairs.map(position => ({ q: (-chargeH * count) / lonePairs.length, position })),
     ],
+  });
+}
+
+/** @param charge  whole charge of the ion, e */
+function ion({ id, formula, name, mass, charge, color, facts }) {
+  const position = [0, 0, 0];
+  return Object.freeze({
+    id, formula, name, heavy: id, color, charge, mass, facts, isIon: true,
+    atoms: [{ symbol: id, position, mass }], lonePairs: [], lonePairDirections: [], inertia: [0, 0, 0],
+    charges: [{ q: charge, position }],
   });
 }
 
@@ -64,13 +77,28 @@ export const MOLECULES = {
     hAzimuths: [90, 210, 330], lone: { distance: 0.5, polar: 0, azimuths: [0] }, chargeH: 0.19,
     facts: 'Three H atoms but only one lone pair: the lone pairs run out first. N is less electronegative than O, so N–H is a weaker donor than O–H.',
   }),
+  Na: ion({
+    id: 'Na', formula: 'Na⁺', name: 'Sodium ion', mass: 22.99, charge: 1, color: '#ab5cf2',
+    facts: 'A sodium atom that has lost its one outer electron. It has no H atom to donate and attracts lone pairs of O and N by its charge: an ion–dipole attraction, not a hydrogen bond.',
+  }),
+  Ca: ion({
+    id: 'Ca', formula: 'Ca²⁺', name: 'Calcium ion', mass: 40.078, charge: 2, color: '#3dff00',
+    facts: 'A calcium atom that has lost both outer electrons. Its double charge holds a shell of water molecules, with their O atoms facing inwards, much more tightly than Na⁺ does: an ion–dipole attraction, not a hydrogen bond.',
+  }),
 };
 
-/** Lennard-Jones size (Å) and depth (kJ/mol) between heavy atoms. */
+/** Lennard-Jones size (Å) and depth (kJ/mol) between heavy atoms or ions, keys in alphabetical order. */
 export const PAIR_LJ = {
   'O-O': { sigma: 3.12, epsilon: 0.6694 },
   'N-N': { sigma: 3.6, epsilon: 0.8 },
   'N-O': { sigma: 3.32, epsilon: 0.73 },
+  'Na-O': { sigma: 2.85, epsilon: 0.4 },
+  'N-Na': { sigma: 3.05, epsilon: 0.4 },
+  'Ca-O': { sigma: 2.95, epsilon: 0.6 },
+  'Ca-N': { sigma: 3.1, epsilon: 0.6 },
+  'Na-Na': { sigma: 2.4, epsilon: 0.4 },
+  'Ca-Na': { sigma: 2.6, epsilon: 0.5 },
+  'Ca-Ca': { sigma: 2.8, epsilon: 0.6 },
 };
 
 export function getMolecule(id) {

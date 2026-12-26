@@ -1,6 +1,6 @@
-import { getElement } from '../data/elements.js';
 import { getMolecule } from '../data/molecules.js';
 import { GAS_CONSTANT } from '../sim/simulation.js';
+import { ionShell } from '../chem/hydrogenBonds.js';
 import { bindSettings } from './panel.js';
 
 /** Covalent bond energies for comparison, kJ/mol. */
@@ -79,7 +79,7 @@ export function setupHydrogenPanel({ root, captionEl, model, settings, motion, s
     const counts = demo.molecules.map(id => [getMolecule(id), model.molecules.filter(m => m.species === id).length]).filter(([, n]) => n);
     $('#h-summary').innerHTML = counts.length === 0
       ? '<p class="muted">The chamber is empty. Drag molecules from the palette on the left.</p>'
-      : `<dl class="kv"><dt>Molecules</dt><dd>${model.count} / ${model.maxMolecules}</dd>
+      : `<dl class="kv"><dt>Particles</dt><dd>${model.count} / ${model.maxMolecules}</dd>
           <dt>Composition</dt><dd>${counts.map(([m, n]) => `${n} ${m.formula}`).join(' + ')}</dd></dl>`;
     startBtn.disabled = model.count === 0;
   }
@@ -93,38 +93,47 @@ export function setupHydrogenPanel({ root, captionEl, model, settings, motion, s
       return;
     }
     const species = getMolecule(m.species);
-    card.style.setProperty('--el-color', getElement(species.heavy).color);
+    card.style.setProperty('--el-color', species.color);
     card.innerHTML = `
       <div class="card-head"><span class="card-symbol">${species.formula}</span>
-        <span><strong>${species.name}</strong><br><span class="muted">${species.heavy}–H bonds, ${species.angle.toFixed(1)}°</span></span></div>
+        <span><strong>${species.name}</strong><br><span class="muted">${species.isIon ? `charge +${species.charge}` : `${species.heavy}–H bonds, ${species.angle.toFixed(1)}°`}</span></span></div>
       <dl class="kv">
-        <dt>H atoms donated</dt><dd id="h-donated"></dd>
-        <dt>Lone pairs accepting</dt><dd id="h-accepted"></dd>
+        ${species.isIon
+          ? '<dt>Molecules around it</dt><dd id="h-shell"></dd><dt>Mean distance to O / N</dt><dd id="h-shell-length"></dd>'
+          : '<dt>H atoms donated</dt><dd id="h-donated"></dd><dt>Lone pairs accepting</dt><dd id="h-accepted"></dd>'}
       </dl>
       <p class="card-note">${species.facts}</p>
-      <button type="button" class="btn btn-small">Remove molecule</button>`;
+      <button type="button" class="btn btn-small">Remove ${species.isIon ? 'ion' : 'molecule'}</button>`;
     card.querySelector('button').addEventListener('click', () => model.remove(m.id));
     showCardCounts();
   }
   function showCardCounts() {
     const m = model.selected;
     if (!m) return;
-    const { donated, accepted } = motion.hydrogenBonds.countOf(m.id);
     const species = getMolecule(m.species);
+    if (species.isIon) {
+      const { count, length } = ionShell(m, model.molecules);
+      $side('#h-shell').textContent = count;
+      $side('#h-shell-length').textContent = length === null ? '–' : `${length.toFixed(2)} Å`;
+      return;
+    }
+    const { donated, accepted } = motion.hydrogenBonds.countOf(m.id);
     $side('#h-donated').textContent = `${donated} of ${species.atoms.length - 1}`;
     $side('#h-accepted').textContent = `${accepted} of ${species.lonePairs.length}`;
   }
 
   function showCaption() {
     const n = motion.bonds.length;
+    const ions = model.molecules.filter(m => getMolecule(m.species).isIon).length;
     const [title, text] = model.count === 0
-      ? ['Add molecules', 'Drag water or ammonia from the left into the chamber, or load an example.']
+      ? ['Add molecules', 'Drag water, ammonia or an ion from the left into the chamber, or load an example.']
       : !motion.started
-        ? ['Ready', `Drag a molecule to move it, Shift + drag to turn it. Then press Start${model.count === 1 ? ' — but one molecule alone has no partner for a hydrogen bond' : ''}.`]
+        ? ['Ready', `Drag a molecule to move it, Shift + drag to turn it. Then press Start${model.count === 1 ? ' — but a single particle has no partner to attract' : ''}.`]
         : n === 0
-          ? ['No hydrogen bonds yet', model.count === 1 ? 'A hydrogen bond needs two molecules. Add another one.'
+          ? ['No hydrogen bonds yet', model.count - ions < 2 ? 'A hydrogen bond needs two molecules. An ion only attracts lone pairs, by its charge. Add another molecule.'
             : 'The molecules turn so that a δ+ hydrogen atom of one faces a lone pair of another. Hot molecules may fly past each other.']
-          : [plural(n, 'hydrogen bond'), 'Each dashed line joins a δ+ hydrogen atom to a lone pair of another molecule. Pull a molecule away quickly to break its bonds, or slowly to take its partners along.'];
+          : [plural(n, 'hydrogen bond'), 'Each dashed line joins a δ+ hydrogen atom to a lone pair of another molecule. Pull a molecule away quickly to break its bonds, or slowly to take its partners along.' +
+            (ions ? ' The positive ion is not hydrogen-bonded: it pulls the δ− sides of the molecules towards itself. Select it to count its neighbours.' : '')];
     captionEl.hidden = false;
     captionEl.querySelector('.caption-title').textContent = title;
     captionEl.querySelector('.caption-text').textContent = text;
@@ -137,7 +146,7 @@ export function setupHydrogenPanel({ root, captionEl, model, settings, motion, s
     showCardCounts();
     showCaption();
   });
-  motion.on('tick', showBonds);
+  motion.on('tick', () => { showBonds(); showCardCounts(); });
   motion.on('state', () => {
     if (!motion.started) announced = false;
     startBtn.textContent = !motion.started ? 'Start' : motion.paused ? 'Resume' : 'Pause';
