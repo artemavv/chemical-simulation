@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { IONS } from '../data/salts.js';
+import { VDW_RADIUS } from '../data/elements.js';
 
 const ION_SCALE = 0.6;         // drawn radius / ionic radius
 const O_RADIUS = 0.32, H_RADIUS = 0.2, STICK_RADIUS = 0.07; // Å
+const REAL_SIZE_OPACITY = 0.45; // water at real size fills the chamber: see-through, so that the ions stay visible
 const BULK_SIZE = 0.55;        // size and brightness of water that surrounds no ion
 const BULK_LIGHT = 0.3;
 const FADE_TIME = 0.3;         // s for a molecule to light up or fade
@@ -92,7 +94,16 @@ export class SaltWaterViews {
   update(sites, shell, selected, dt) {
     const { o, h, stick, level } = this.#water;
     const mode = this.settings.get('water');
-    const bulk = mode === 'only' ? 0 : BULK_SIZE;
+    const real = this.settings.get('realSizes');
+    const bulk = mode === 'only' ? 0 : real ? 1 : BULK_SIZE;
+    const rO = real ? VDW_RADIUS.O : O_RADIUS, rH = real ? VDW_RADIUS.H : H_RADIUS;
+    for (const { material } of [o, h]) {
+      if (material.transparent === real) continue;
+      material.transparent = real;
+      material.opacity = real ? REAL_SIZE_OPACITY : 1;
+      material.needsUpdate = true;
+    }
+    stick.visible = !real; // hidden inside the atoms
     const step = dt / FADE_TIME;
     const matrix = new THREE.Matrix4(), color = new THREE.Color(), turn = new THREE.Quaternion();
     const pO = new THREE.Vector3(), pH = new THREE.Vector3(), along = new THREE.Vector3(), size = new THREE.Vector3();
@@ -102,12 +113,12 @@ export class SaltWaterViews {
       level[m] += Math.max(-step, Math.min(step, target - level[m]));
       const s = bulk + (1 - bulk) * level[m], light = BULK_LIGHT + (1 - BULK_LIGHT) * level[m];
       pO.fromArray(sites, 9 * m);
-      o.setMatrixAt(m, matrix.compose(pO, none, size.setScalar(O_RADIUS * s)));
+      o.setMatrixAt(m, matrix.compose(pO, none, size.setScalar(rO * s)));
       o.setColorAt(m, color.copy(COLORS.o).multiplyScalar(light));
       for (let k = 0; k < 2; k++) {
         const i = 2 * m + k;
         pH.fromArray(sites, 9 * m + 3 + 3 * k);
-        h.setMatrixAt(i, matrix.compose(pH, none, size.setScalar(H_RADIUS * s)));
+        h.setMatrixAt(i, matrix.compose(pH, none, size.setScalar(rH * s)));
         h.setColorAt(i, color.copy(COLORS.h).multiplyScalar(light));
         along.subVectors(pH, pO);
         const length = along.length();
@@ -121,6 +132,7 @@ export class SaltWaterViews {
     const first = 9 * level.length;
     this.#ions.forEach(({ mesh, label }, j) => {
       mesh.position.fromArray(sites, first + 3 * j);
+      mesh.scale.setScalar(IONS[this.salt.ions[j].id].radius * (real ? 1 : ION_SCALE));
       label.visible = this.settings.get('showLabels');
     });
     this.halo.visible = selected !== null;

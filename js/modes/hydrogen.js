@@ -15,7 +15,7 @@ import { setupHydrogenPanel } from '../ui/hydrogenPanel.js';
 export function setupHydrogen({ demo, sceneCtx, viewportEl, notify }) {
   const model = new MoleculeModel({ halfExtents: demo.halfExtents, maxMolecules: demo.maxMolecules });
   const settings = new DisplaySettings({
-    showLonePairs: false, showOverlap: true, showSigma: false, showCharges: true, showSymbols: false, showLengths: false,
+    showLonePairs: false, showOverlap: true, showSigma: false, showCharges: true, showSymbols: false, showLengths: false, realSizes: false,
   });
   const shared = {
     uPhaseMode: { value: 0 }, uOpacity: { value: settings.get('opacity') },
@@ -27,7 +27,7 @@ export function setupHydrogen({ demo, sceneCtx, viewportEl, notify }) {
   const views = new MoleculeViews({ sceneCtx, model, settings, workers, shared });
   const motion = new MoleculeMotion({ sceneCtx, model, temperature: demo.startTemperature });
   const bondViews = new HydrogenBondViews({ sceneCtx, settings, workers, shared, getBonds: () => motion.bonds });
-  new IonArrowViews({ sceneCtx, model });
+  new IonArrowViews({ sceneCtx, model, settings });
   model.on('changed', () => { if (model.count === 0) bondViews.clear(); });
 
   setupPalette({

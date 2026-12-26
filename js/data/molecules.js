@@ -15,6 +15,7 @@
  * energies kJ/mol.
  */
 import { getElement } from './elements.js';
+import { IONS } from './salts.js';
 
 const DEG = Math.PI / 180;
 
@@ -62,6 +63,8 @@ function ion({ id, formula, name, mass, charge, color, facts }) {
   return Object.freeze({
     id, formula, name, heavy: id, color, charge, mass, facts, isIon: true,
     atoms: [{ symbol: id, position, mass }], lonePairs: [], lonePairDirections: [], inertia: [0, 0, 0],
+    /** Ionic radius, Å. */
+    radius: IONS[id].radius,
     charges: [{ q: charge, position }],
   });
 }

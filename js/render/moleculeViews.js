@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { getElement } from '../data/elements.js';
+import { VDW_RADIUS, getElement } from '../data/elements.js';
 import { getMolecule } from '../data/molecules.js';
 import { slaterZeff } from '../chem/orbitals.js';
 import { HYBRID_COEFFICIENTS } from '../chem/bondedOrbitals.js';
@@ -17,6 +17,8 @@ const FIELD_COLOR = { positive: '#ff3b3b', negative: '#3b82ff' }; // same conven
 const H_RADIUS = 0.22;
 const STICK_RADIUS = 0.075;
 const PICK_RADIUS = 0.95;      // invisible sphere that makes a molecule easy to grab
+const HALO_RADIUS = 1.25;
+const REAL_SIZE_OPACITY = 0.55; // molecules at real size are see-through: they surround the ions completely
 export const BOUNDARY = 0.9;          // share of the electron probability inside an orbital surface
 const Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0);
 const [SP3_S, SP3_P] = HYBRID_COEFFICIENTS.sp3;
@@ -66,13 +68,13 @@ const createFieldMaterial = color => new THREE.ShaderMaterial({
  * (in a worker) and every molecule just carries them along.
  */
 export class MoleculeViews {
-  #views = new Map();       // id → { group, pick, halo, materials, lone, sigma, labels }
+  #views = new Map();       // id → { group, pick, halo, materials, lone, sigma, labels, spheres, reach }
   #species = new Map();     // species id → { lone: BufferGeometry, sigma: BufferGeometry[] }
   #spheres = { heavy: new THREE.SphereGeometry(HEAVY_RADIUS, 32, 24), ion: new THREE.SphereGeometry(ION_RADIUS, 32, 24), h: new THREE.SphereGeometry(H_RADIUS, 24, 18) };
   #stick = new THREE.CylinderGeometry(STICK_RADIUS, STICK_RADIUS, 1, 14);
   #pickSphere = new THREE.SphereGeometry(PICK_RADIUS, 12, 8);
   #fieldSphere = new THREE.SphereGeometry(FIELD_RADIUS, 48, 32);
-  #haloSphere = new THREE.SphereGeometry(1.25, 28, 20);
+  #haloSphere = new THREE.SphereGeometry(HALO_RADIUS, 28, 20);
   #hoverId = null;
 
   /** @param shared  uniforms for orbital materials (see createOrbitalMaterial) */
@@ -133,10 +135,12 @@ export class MoleculeViews {
     const solid = color => own(new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.05 }));
     const heavyMaterial = solid(species.color), hMaterial = solid(getElement('H').color);
     const stickMaterial = own(new THREE.MeshStandardMaterial({ color: 0xb8c2d8, roughness: 0.5 }));
-    const labels = [];
+    const labels = [], spheres = [];
     species.atoms.forEach((atom, k) => {
       const mesh = new THREE.Mesh(k ? this.#spheres.h : species.isIon ? this.#spheres.ion : this.#spheres.heavy, k ? hMaterial : heavyMaterial);
       mesh.position.set(...atom.position);
+      const radius = k ? H_RADIUS : species.isIon ? ION_RADIUS : HEAVY_RADIUS;
+      spheres.push({ mesh, solid: !!species.isIon, realScale: (species.radius ?? VDW_RADIUS[atom.symbol]) / radius });
       group.add(mesh);
       if (k) {
         const stick = new THREE.Mesh(this.#stick, stickMaterial);
@@ -184,7 +188,9 @@ export class MoleculeViews {
     group.add(halo, pick);
 
     this.group.add(group);
-    this.#views.set(molecule.id, { group, pick, halo, materials, lone, sigma, labels });
+    // How far a molecule reaches at real size: its H atoms stick out a little beyond the heavy atom.
+    const reach = species.radius ?? VDW_RADIUS[species.heavy] + 0.3;
+    this.#views.set(molecule.id, { group, pick, halo, materials, lone, sigma, labels, spheres, reach });
     this.#sync();
     this.#applySettings();
     this.#highlight();
@@ -214,7 +220,19 @@ export class MoleculeViews {
   #applySettings() {
     const s = this.settings;
     const symbols = s.get('showSymbols'), charges = s.get('showCharges');
-    for (const { lone, sigma, labels } of this.#views.values()) {
+    const real = s.get('realSizes');
+    for (const { lone, sigma, labels, spheres, reach, pick, halo } of this.#views.values()) {
+      for (const { mesh, realScale, solid } of spheres) {
+        mesh.scale.setScalar(real ? realScale : 1);
+        const { material } = mesh, clear = real && !solid;
+        if (material.transparent !== clear) {
+          material.transparent = clear;
+          material.opacity = clear ? REAL_SIZE_OPACITY : 1;
+          material.needsUpdate = true;
+        }
+      }
+      pick.scale.setScalar(real ? reach / PICK_RADIUS : 1);
+      halo.scale.setScalar(real ? (reach + 0.5) / HALO_RADIUS : 1);
       for (const mesh of lone) mesh.visible = s.get('showLonePairs');
       for (const mesh of sigma) mesh.visible = s.get('showSigma');
       for (const label of labels) {

@@ -270,6 +270,8 @@ M4 completes the stage-1 goal ("choose atoms, place them, click Start, see what 
   keeps a few in advance and draws straight-line motion between them. Default 1 ps per second.
 - **Drawing**: ions at 60 % of their ionic radius; water in the first shell of an ion is bright, the
   rest small and dark so that the crystal stays visible. Clicking an ion shows only its own shell.
+- **Real sizes** (also in the hydrogen-bond mode): a switch that draws O, N, H at their van der Waals
+  radii and ions at their ionic radii, so neighbours touch. Molecules turn see-through, so that they do not hide the ions. Off by default.
 - **Limits**: tiny crystal and little water, so a finished solution is very concentrated and ions
   meet again; no evaporation; ions cannot be placed by hand.
 

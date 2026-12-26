@@ -17,7 +17,7 @@ const STATES = { free: 'free, surrounded by water', pair: 'paired with one oppos
 export function setupDissolving({ demo, sceneCtx }) {
   const $ = id => document.getElementById(id);
   const root = $('dissolving-panel'), caption = $('dissolving-caption'), card = $('d-card');
-  const settings = new DisplaySettings({ water: 'shell', showLabels: true });
+  const settings = new DisplaySettings({ water: 'shell', showLabels: true, realSizes: false });
   const views = new SaltWaterViews({ sceneCtx, settings });
   bindSettings(root, settings);
   $('d-view').addEventListener('click', () => sceneCtx.resetView());

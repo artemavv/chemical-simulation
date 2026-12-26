@@ -20,6 +20,9 @@ export const ELEMENTS = {
   Cl: { symbol: 'Cl', name: 'Chlorine', Z: 17, mass: 35.45,  covalentRadius: 102, electronegativity: 3.16, valenceElectrons: 7, valence: 1, valenceShell: 3, configuration: '[Ne] 3s² 3p⁵',    color: '#1ff01f' },
 };
 
+/** Van der Waals radii, Å (Bondi 1964; H: Rowland & Taylor 1996): the real size of an atom towards other molecules. */
+export const VDW_RADIUS = { H: 1.10, N: 1.55, O: 1.52 };
+
 export function getElement(symbol) {
   const el = ELEMENTS[symbol];
   if (!el) throw new Error(`Unknown element: ${symbol}`);

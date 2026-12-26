@@ -17,8 +17,9 @@ export class IonArrowViews {
   #shaft = new THREE.CylinderGeometry(SHAFT_RADIUS, SHAFT_RADIUS, 1, 10).translate(0, 0.5, 0);
   #head = new THREE.ConeGeometry(HEAD_RADIUS, HEAD_LENGTH, 16).translate(0, HEAD_LENGTH / 2, 0);
 
-  constructor({ sceneCtx, model }) {
+  constructor({ sceneCtx, model, settings }) {
     this.model = model;
+    settings.on('changed', ({ key, value }) => { if (key === 'realSizes') this.group.visible = !value; }); // no gap left to draw in
     this.group = new THREE.Group();
     this.group.name = 'ion-arrows';
     sceneCtx.scene.add(this.group);
